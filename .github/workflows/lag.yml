@@ -3,8 +3,9 @@ on: { push: { branches: [mac-test], paths: ["win/lag/**", .github/workflows/lag.
 permissions: { contents: read }
 jobs:
   load:
+    strategy: { fail-fast: false, matrix: { try: [1, 2] } }
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 9
     steps:
       - uses: actions/checkout@v4
       - shell: pwsh
@@ -15,4 +16,7 @@ jobs:
           Start-Service Audiosrv -ErrorAction SilentlyContinue
           Copy-Item win\lag\thr.mjs $env:RUNNER_TEMP; $here=(Get-Location).Path; Set-Location $env:RUNNER_TEMP; npm i --no-audit --no-fund --silent playwright-core
           $n=(Get-ChildItem $D -Recurse -Filter vstbridge.node).FullName; "bridge: $n"; "cores: $env:NUMBER_OF_PROCESSORS"
-          foreach($v in 'old','new','old','new'){ "== $v"; Copy-Item "$here\win\lag\$v.node" $n -Force; node thr.mjs "$D\Woodshed.exe" "$here\win\vst3"; Start-Sleep 2 }
+          "installed $(Get-Date -f T)"
+          foreach($v in 'old','new'){ "== $v $(Get-Date -f T)"; Copy-Item "$here\win\lag\$v.node" $n -Force
+            $p=Start-Process node -ArgumentList 'thr.mjs',"$D\Woodshed.exe","$here\win\vst3" -PassThru -NoNewWindow -RedirectStandardOutput o.txt -RedirectStandardError e.txt
+            if(-not $p.WaitForExit(100000)){ 'stopped after 100 s' }; Get-Content o.txt; Get-Content e.txt -Tail 12; Get-Process Woodshed,woodshed-vst,node -EA 0 | Stop-Process -Force; Start-Sleep 2 }
