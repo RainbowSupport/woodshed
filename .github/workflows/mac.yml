@@ -1,0 +1,14 @@
+name: Mac check
+on: { push: { branches: [mac-test] } }
+permissions: { contents: read }
+jobs:
+  check:
+    strategy: { fail-fast: false, matrix: { include: [ { os: macos-15, arch: apple }, { os: macos-15-intel, arch: intel } ] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash check.sh ${{ matrix.arch }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "out-${{ matrix.arch }}", path: out, if-no-files-found: ignore }
