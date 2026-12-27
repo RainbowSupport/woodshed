@@ -1,0 +1,18 @@
+name: Windows load
+on: { push: { branches: [mac-test], paths: ["win/lag/**", .github/workflows/lag.yml] } }
+permissions: { contents: read }
+jobs:
+  load:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          $D="$env:RUNNER_TEMP\Woodshed"
+          curl.exe -sfL --retry 3 -o "$env:RUNNER_TEMP\s.exe" https://github.com/RainbowSupport/woodshed/releases/download/v1.2/Woodshed-Setup.exe
+          Start-Process "$env:RUNNER_TEMP\s.exe" -ArgumentList '/S',"/D=$D" -Wait
+          Start-Service Audiosrv -ErrorAction SilentlyContinue
+          Copy-Item win\lag\thr.mjs $env:RUNNER_TEMP; $here=(Get-Location).Path; Set-Location $env:RUNNER_TEMP; npm i --no-audit --no-fund --silent playwright-core
+          $n=(Get-ChildItem $D -Recurse -Filter vstbridge.node).FullName; "bridge: $n"; "cores: $env:NUMBER_OF_PROCESSORS"
+          foreach($v in 'old','new','old','new'){ "== $v"; Copy-Item "$here\win\lag\$v.node" $n -Force; node thr.mjs "$D\Woodshed.exe" "$here\win\vst3"; Start-Sleep 2 }
