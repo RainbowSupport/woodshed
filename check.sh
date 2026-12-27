@@ -1,5 +1,7 @@
-mkdir -p out; sw_vers; uname -m
-for i in 0 1 2 3 4 5 6 7 8; do curl -sfL --retry 3 -o p0$i https://raw.githubusercontent.com/RainbowSupport/woodshed/build-files/mac-$1/p0$i || exit 1; done; cat p0* > w.zip; rm p0*; ditto -xk w.zip app; rm w.zip; ls app
-A=app/Woodshed.app; codesign --verify --deep --strict --verbose=2 $A 2>&1 | tail -5; du -sh $A
-export WOODSHED_SELFTEST=$PWD/out/self; $A/Contents/MacOS/Woodshed > out/app.txt 2>&1 & P=$!
-for i in $(seq 1 100); do sleep 1; kill -0 $P 2>/dev/null || break; [ $i = 25 ] && screencapture -x out/screen.png; done; kill $P 2>/dev/null; ls -l out; tail -c 1500 out/app.txt; for f in out/self*; do case $f in *.png) ;; *) echo "== $f"; head -c 6000 $f;; esac; done; ls ~/Library/Logs/DiagnosticReports 2>/dev/null; true
+mkdir -p out df; uname -m; [ $1 = apple ] && A=mac-arm64 || A=mac-x64; chmod +x bin/$A/*
+curl -sfL -o df.zip https://github.com/michaelwillis/dragonfly-reverb/releases/download/3.2.10/DragonflyReverb-macOS-v3.2.10.zip || { curl -sL https://github.com/michaelwillis/dragonfly-reverb/releases/expanded_assets/3.2.10 | grep -o 'download/[^"]*'; }; [ -f df.zip ] && unzip -q df.zip -d df; find df -name "*.vst3" | head
+[ $1 = apple ] || rm -r plug/mda.vst3
+echo "== plugins"; python3 plug.py $PWD/bin/$A/woodshed-vst 2>&1 | cut -c1-3000
+echo "== audio"; (brew install --cask blackhole-2ch blackhole-16ch 2>&1 | tail -2; sudo killall coreaudiod; sleep 4); system_profiler SPAudioDataType | grep -v "^$" | head -40
+node live.js $PWD/bin/$A/liveaudio.node "BlackHole 2ch (Virtual)" "BlackHole 2ch" "BlackHole 16ch"
+ls ~/Library/Logs/DiagnosticReports | grep -i woodshed; for p in out/*.png; do sips -Z 1300 -s format jpeg -s formatOptions 45 $p --out p.jpg >/dev/null; echo "JPG $p"; base64 -i p.jpg | fold -w 3000; echo END; done
