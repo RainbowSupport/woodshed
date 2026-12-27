@@ -3,9 +3,10 @@ on: { push: { branches: [mac-test], paths: ["win/**", .github/workflows/win.yml]
 permissions: { contents: read }
 jobs:
   check:
+    strategy: { fail-fast: false, matrix: { how: [update, fresh] } }
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - shell: pwsh
-        run: ./win/check.ps1
+        run: ./win/check.ps1 ${{ matrix.how }}

@@ -1,9 +1,15 @@
 # Installs the released 1.0.2, updates it the way Woodshed does, and runs the self test with plugins.
 $ProgressPreference='SilentlyContinue'; $D="$env:RUNNER_TEMP\Woodshed"; $here=(Get-Location).Path; New-Item -ItemType Directory -Force out | Out-Null
-curl.exe -sfL --retry 3 -o "$env:RUNNER_TEMP\s.exe" https://github.com/RainbowSupport/woodshed/releases/download/v1.0.2/Woodshed-Setup.exe
-Start-Process "$env:RUNNER_TEMP\s.exe" -ArgumentList '/S',"/D=$D" -Wait; "installed: $(Test-Path "$D\Woodshed.exe")"
+# 1. The public 1.0.2 updated with the new update file. 2. The new installer on its own.
 function ver { (Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall | Get-ItemProperty | Where-Object DisplayName -like '*Woodshed*').DisplayVersion }
-"before: $(ver)"; Start-Process "$here\win\Woodshed-Update.exe" -ArgumentList '/S',"/D=$D" -Wait; "after: $(ver)"
+if($args[0] -eq 'update'){
+  curl.exe -sfL --retry 3 -o "$env:RUNNER_TEMP\s.exe" https://github.com/RainbowSupport/woodshed/releases/download/v1.0.2/Woodshed-Setup.exe
+  Start-Process "$env:RUNNER_TEMP\s.exe" -ArgumentList '/S',"/D=$D" -Wait; "before: $(ver)"; Start-Process "$here\win\Woodshed-Update.exe" -ArgumentList '/S',"/D=$D" -Wait; "after: $(ver)"
+}else{
+  0..8 | ForEach-Object { curl.exe -sfL --retry 3 -o "$env:RUNNER_TEMP\p$_" "https://raw.githubusercontent.com/RainbowSupport/woodshed/build-files/v1.2.0/windows/p0$_" }
+  cmd /c "copy /b $((0..8 | ForEach-Object { "$env:RUNNER_TEMP\p$_" }) -join '+') $env:RUNNER_TEMP\s.exe" | Out-Null; (Get-FileHash "$env:RUNNER_TEMP\s.exe").Hash
+  Start-Process "$env:RUNNER_TEMP\s.exe" -ArgumentList '/S',"/D=$D" -Wait; "installed: $(ver)"
+}
 Get-Service Audiosrv,AudioEndpointBuilder | ForEach-Object { "$($_.Name) $($_.Status)" }; Start-Service Audiosrv -ErrorAction SilentlyContinue
 $env:WOODSHED_SELFTEST="$here\out\self.json"; $env:WOODSHED_VST_DIRS="$here\win\vst3"; $env:WOODSHED_PROFILE="$env:RUNNER_TEMP\prof"
 $p=Start-Process "$D\Woodshed.exe" -PassThru -RedirectStandardError out\err.txt -RedirectStandardOutput out\o.txt
