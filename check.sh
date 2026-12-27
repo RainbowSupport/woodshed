@@ -1,5 +1,5 @@
 mkdir -p out df; uname -m; [ $1 = apple ] && A=mac-arm64 || A=mac-x64; chmod +x bin/$A/*
-curl -sfL -o df.zip https://github.com/michaelwillis/dragonfly-reverb/releases/download/3.2.10/DragonflyReverb-macOS-v3.2.10.zip || { curl -sL https://github.com/michaelwillis/dragonfly-reverb/releases/expanded_assets/3.2.10 | grep -o 'download/[^"]*'; }; [ -f df.zip ] && unzip -q df.zip -d df; find df -name "*.vst3" | head
+curl -sfL -o df.dmg https://github.com/michaelwillis/dragonfly-reverb/releases/download/3.2.10/dragonfly-reverb-3.2.10-macos-universal.dmg; hdiutil attach -nobrowse -mountpoint /tmp/df df.dmg | tail -1; ls /tmp/df; for p in $(find /tmp/df -name "*.pkg"); do pkgutil --expand-full $p df/$(basename $p); done; find /tmp/df -name "*.vst3" -maxdepth 3 -exec cp -R {} df/ \;; find df -name "*.vst3" | head
 [ $1 = apple ] || rm -r plug/mda.vst3
 echo "== plugins"; python3 plug.py $PWD/bin/$A/woodshed-vst 2>&1 | cut -c1-3000
 echo "== audio"; (brew install --cask blackhole-2ch blackhole-16ch 2>&1 | tail -2; sudo killall coreaudiod; sleep 4); system_profiler SPAudioDataType | grep -v "^$" | head -40
