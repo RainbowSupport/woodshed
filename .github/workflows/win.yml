@@ -3,7 +3,7 @@ on: { push: { branches: [mac-test], paths: ["win/**", .github/workflows/win.yml]
 permissions: { contents: read }
 jobs:
   check:
-    strategy: { fail-fast: false, matrix: { how: [update] } }
+    strategy: { fail-fast: false, matrix: { how: [fresh] } }
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
