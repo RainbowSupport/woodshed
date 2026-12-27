@@ -1,4 +1,4 @@
-mkdir -p out; uname -m; [ $1 = apple ] && X=arm64 || X=x64; A=mac-$X; chmod +x bin/$A/*; for n in mda wt; do d=plug/$n.vst3/Contents/MacOS; mv $d/$n-$X.dylib $d/$n; rm $d/*.dylib; done
+mkdir -p out; uname -m; [ $1 = apple ] && X=arm64 || X=x64; A=mac-$X; chmod +x bin/$A/*; for n in mda wt; do d=plug/$n.vst3/Contents/MacOS; mv $d/$n-$X $d/$n; rm $d/$n-*; done
 (brew install --cask blackhole-2ch blackhole-16ch >/dev/null 2>&1; sudo killall coreaudiod) &
 (for i in 0 1 2 3 4 5 6 7 8; do curl -sfL --retry 3 https://raw.githubusercontent.com/RainbowSupport/woodshed/build-files/mac-$1/p0$i || exit 1; done > w.zip; ditto -xk w.zip app; rm w.zip) &
 echo "== plugins"; python3 plug.py $PWD/bin/$A/woodshed-vst 2>&1 | grep -v "^objc" | cut -c1-3000; wait
