@@ -6,7 +6,7 @@ if($args[0] -eq 'update'){
   curl.exe -sfL --retry 3 -o "$env:RUNNER_TEMP\s.exe" https://github.com/RainbowSupport/woodshed/releases/download/v1.2/Woodshed-Setup.exe
   Start-Process "$env:RUNNER_TEMP\s.exe" -ArgumentList '/S',"/D=$D" -Wait; "before: $(ver)"; Start-Process "$here\win\Woodshed-Update.exe" -ArgumentList '/S',"/D=$D" -Wait; "after: $(ver)"
 }else{
-  0..8 | ForEach-Object { curl.exe -sfL --retry 3 -o "$env:RUNNER_TEMP\p$_" "https://raw.githubusercontent.com/RainbowSupport/woodshed/build-files/v1.2.2/windows/p0$_" }
+  0..8 | ForEach-Object { curl.exe -sfL --retry 3 -o "$env:RUNNER_TEMP\p$_" "https://raw.githubusercontent.com/RainbowSupport/woodshed/build-files/v1.2.3/windows/p0$_" }
   cmd /c "copy /b $((0..8 | ForEach-Object { "$env:RUNNER_TEMP\p$_" }) -join '+') $env:RUNNER_TEMP\s.exe" | Out-Null; (Get-FileHash "$env:RUNNER_TEMP\s.exe").Hash
   Start-Process "$env:RUNNER_TEMP\s.exe" -ArgumentList '/S',"/D=$D" -Wait; "installed: $(ver)"
 }
