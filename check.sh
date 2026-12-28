@@ -5,6 +5,6 @@ echo "== plugins"; python3 plug.py $PWD/bin/$A/woodshed-vst 2>&1 | grep -v "^obj
 echo "== audio"; node live.js $PWD/bin/$A/liveaudio.node "BlackHole 2ch (Virtual)" "BlackHole 2ch" "BlackHole 16ch"
 echo "== app"; W=app/Woodshed.app; codesign --verify --deep --strict $W && echo signature valid
 export WOODSHED_SELFTEST=$PWD/out/self.json WOODSHED_VST_DIRS=$PWD/plug WOODSHED_SELFTEST_INPUT="BlackHole 2ch"; $W/Contents/MacOS/Woodshed > out/app.txt 2>&1 & P=$!
-for i in $(seq 1 200); do sleep 1; kill -0 $P 2>/dev/null || break; grep -q "step window" out/self.json.log 2>/dev/null && [ ! -f out/window.png ] && sleep 1 && screencapture -x out/window.png; done; screencapture -x out/end.png; kill $P 2>/dev/null
+for i in $(seq 1 400); do sleep 1; kill -0 $P 2>/dev/null || break; grep -q "step window" out/self.json.log 2>/dev/null && [ ! -f out/window.png ] && sleep 1 && screencapture -x out/window.png; done; screencapture -x out/end.png; kill $P 2>/dev/null
 cat out/self.json.log | cut -c1-300; cut -c1-6000 out/self.json; grep -v "XPC error\|gl_\|EGL" out/app.txt | tail -8 | cut -c1-300
 ls ~/Library/Logs/DiagnosticReports | grep -i "woodshed\|electron"; for p in out/*.png; do sips -Z 1300 -s format jpeg -s formatOptions 45 $p --out p.jpg >/dev/null; echo "JPG $p"; base64 -i p.jpg | fold -w 3000; echo END; done
