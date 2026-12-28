@@ -1,6 +1,6 @@
 mkdir -p out; uname -m; [ $1 = apple ] && X=arm64 || X=x64; A=mac-$X; chmod +x bin/$A/*; for n in mda wt; do d=plug/$n.vst3/Contents/MacOS; mv $d/$n-$X $d/$n; rm $d/$n-*; done
 (brew install --cask blackhole-2ch blackhole-16ch >/dev/null 2>&1; sudo killall coreaudiod) &
-(for i in 0 1 2 3 4 5 6 7 8; do curl -sfL --retry 3 https://raw.githubusercontent.com/RainbowSupport/woodshed/build-files/v1.2.2/mac-$1/p0$i || exit 1; done > w.zip; shasum -a 256 w.zip; ditto -xk w.zip app; rm w.zip) &
+(for i in 0 1 2 3 4 5 6 7 8; do curl -sfL --retry 3 https://raw.githubusercontent.com/RainbowSupport/woodshed/build-files/v1.2.3/mac-$1/p0$i || exit 1; done > w.zip; shasum -a 256 w.zip; ditto -xk w.zip app; rm w.zip) &
 echo "== plugins"; python3 plug.py $PWD/bin/$A/woodshed-vst 2>&1 | grep -v "^objc" | cut -c1-3000; wait
 echo "== audio"; node live.js $PWD/bin/$A/liveaudio.node "BlackHole 2ch (Virtual)" "BlackHole 2ch" "BlackHole 16ch"
 echo "== app"; W=app/Woodshed.app; codesign --verify --deep --strict $W && echo signature valid
