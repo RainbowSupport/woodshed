@@ -9,5 +9,5 @@ jobs:
       - uses: actions/checkout@v4
       - shell: pwsh
         run: |
-          foreach($x in 'tl','no'){ foreach($i in 1..4){ $o=& ".\win-tl\$x.exe" 2>&1; "$x run $i : $o exit $('{0:x}' -f $LASTEXITCODE)" } }
+          foreach($x in 'tl','no'){ foreach($i in 1..4){ $o=& .\win-tl\m.exe ".\win-tl\$x.dll" 2>&1; "$x run $i : $o exit $('{0:x}' -f $LASTEXITCODE)" } }
           exit 0
