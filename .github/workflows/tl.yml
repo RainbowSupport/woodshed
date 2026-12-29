@@ -1,0 +1,13 @@
+name: Thread end
+on: { push: { branches: [mac-test], paths: ["win-tl/**", .github/workflows/tl.yml] } }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          foreach($x in 'tl','no'){ foreach($i in 1..4){ $o=& ".\win-tl\$x.exe" 2>&1; "$x run $i : $o exit $('{0:x}' -f $LASTEXITCODE)" } }
+          exit 0
