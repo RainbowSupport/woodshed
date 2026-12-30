@@ -1,0 +1,13 @@
+name: Tone check
+on: { push: { branches: [mac-test], paths: ["tone/**", .github/workflows/tone.yml] } }
+permissions: { contents: read }
+jobs:
+  tone:
+    strategy: { fail-fast: false, matrix: { os: [windows-2022, macos-15, ubuntu-latest] } }
+    runs-on: ${{matrix.os}}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node tone/run.mjs

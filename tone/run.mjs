@@ -1,0 +1,9 @@
+// The real module on a real computer: download (with a stop and a resume), start, ask, stop, look up, remove.
+import fs from 'fs';import os from 'os';import path from 'path';import {createRequire} from 'module';const require=createRequire(import.meta.url),dir=fs.mkdtempSync(path.join(os.tmpdir(),'tone é-'));let v=0;
+const T=require('./tone.js')({dir,fetch,seal:k=>k,open:k=>k,gpu:async()=>process.env.GPU==='1',say:m=>v=m?.v||0});const Q=JSON.parse(fs.readFileSync('llm/q.json'));const ok=(t,x,y='')=>{console.log('@@'+(x?'ok  ':'FAIL'),t,JSON.stringify(y));if(!x)process.exitCode=1},W=ms=>new Promise(r=>setTimeout(r,ms));
+let t=Date.now();const p=T.get('small').catch(e=>e.message);while(v<.12&&Date.now()-t<60000)await W(50);T.stopGet();ok('stopped',await p==='stopped',T.state().part);const part=T.state().part.small;await T.get('small');ok('resumed and checked',T.state().have.small,{part,s:(Date.now()-t)/1000|0});
+const ask=async x=>{const a=Date.now(),r=await T.ask({rules:x.rules,messages:[{role:'user',content:x.ask}],schema:{},tight:x.schema});return{s:(Date.now()-a)/1000,r:JSON.parse(r)}};
+let r=await ask(Q[0]);ok('first answer',r.r.answer.length>10,r);r=await ask(Q[1]);ok('second',r.r.answer.length>10,r);
+const s=ask(Q[2]).catch(e=>e.message);setTimeout(()=>T.stop(),800);ok('stop',await s==='stopped');r=await ask(Q[4]);ok('after a stop',!!r.r.answer,r.s);
+console.log('@@look',JSON.stringify(await T.look('How do I get the Smells Like Teen Spirit sound?'))?.slice(0,900));console.log('@@look',JSON.stringify(await T.look('Make me a tone like Mr. Brightside by The Killers'))?.slice(0,700));console.log('@@look none',await T.look('my guitar sounds muddy'));
+T.halt();await W(1500);T.remove('small');ok('removed',fs.readdirSync(dir).join()==='tone.json',fs.readdirSync(dir));process.exit();
