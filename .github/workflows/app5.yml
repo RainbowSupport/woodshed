@@ -1,0 +1,13 @@
+name: Mac beta check
+on: { push: { branches: [mac-test], paths: ["app5/**", .github/workflows/app5.yml] } }
+permissions: { contents: read }
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 18
+    strategy: { fail-fast: false, matrix: { part: [use, new, ai, bg] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm init -y; npm i playwright-core
+      - shell: bash
+        run: bash app5/run.sh ${{matrix.part}}
