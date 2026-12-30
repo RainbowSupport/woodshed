@@ -4,6 +4,8 @@ import {S,assets,b2s,newTrack,barLen,resetHistory,rTotal} from './model.js';
 import {noteEvents,E} from './engine.js';
 import {uid,clamp,emit} from './util.js';
 import {caps} from './captures.js';
+import {ownAssets} from './instruments.js';
+import {okShare,sharedWith} from './mailbox.js';
 /* ---- WAV ---- */
 export function wav(buf,bits=24){const C=buf.numberOfChannels,n=buf.length,B=bits/8,out=new ArrayBuffer(44+n*C*B),v=new DataView(out),s=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
   s(0,'RIFF');v.setUint32(4,36+n*C*B,true);s(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,C,true);v.setUint32(24,buf.sampleRate,true);v.setUint32(28,buf.sampleRate*C*B,true);v.setUint16(32,C*B,true);v.setUint16(34,bits,true);s(36,'data');v.setUint32(40,n*C*B,true);
@@ -23,17 +25,19 @@ export function unzip(ab){const v=new DataView(ab),n=ab.byteLength,m=new Map();l
 /* ---- project files ---- */
 /** Every recording a song points at: regions and takes, launched loops, frozen tracks and cabinets. */
 const regAssets=r=>[...(r.type==='audio'?[r.asset,...(r.takes||[]).map(x=>x.asset)]:[]),...fxAssets(r.fx?.list)],fxAssets=L=>(L||[]).flatMap(f=>f.ir?[f.ir.asset]:[]);
-export const usedAssets=p=>new Set([...fxAssets(p.master.fx),...p.tracks.flatMap(t=>[...(t.frozen?[t.frozen.asset]:[]),...fxAssets(t.fx),...t.regions.flatMap(regAssets),...(t.cells||[]).flatMap(r=>r?regAssets(r):[])])]);
+export const usedAssets=p=>new Set([...fxAssets(p.master.fx),...p.tracks.flatMap(t=>[...(t.frozen?[t.frozen.asset]:[]),...fxAssets(t.fx),...ownAssets(t.inst),...t.regions.flatMap(regAssets),...(t.cells||[]).flatMap(r=>r?regAssets(r):[])])]);
 export const usedCaps=p=>[p.master,...p.tracks,...p.tracks.flatMap(t=>[...t.regions,...(t.cells||[])]).map(r=>({fx:r?.fx?.list}))].flatMap(t=>(t.fx||[]).flatMap(f=>f.cap?[f.cap.sid]:[]));
 const wavCache=new WeakMap();
-export function packProject(){const all=[S.p,...S.vers.map(v=>v.p)],used=new Set(all.flatMap(p=>[...usedAssets(p)])),names={},files=[];for(const id of used){const a=assets.get(id);if(!a)continue;names[id]=a.name;let w=wavCache.get(a.buffer);if(!w){w=new Uint8Array(wav(a.buffer,24));wavCache.set(a.buffer,w)}files.push(['audio/'+id+'.wav',w])}
+/** loose: a backup, which may be ahead of the last save. */
+export function packProject(loose){const all=[S.p,...S.vers.map(v=>v.p)],used=new Set(all.flatMap(p=>[...usedAssets(p)])),names={},files=[];for(const id of used){const a=assets.get(id);if(!a)continue;names[id]=a.name;let w=wavCache.get(a.buffer);if(!w){w=new Uint8Array(wav(a.buffer,24));wavCache.set(a.buffer,w)}files.push(['audio/'+id+'.wav',w])}
   for(const d of all.flatMap(p=>plugRefs(p)))if(d.sid&&states.has(d.sid))files.push(['plugins/'+d.sid+'.json',new TextEncoder().encode(JSON.stringify(states.get(d.sid)))]);
   for(const id of new Set(all.flatMap(usedCaps)))if(caps.has(id))files.push(['captures/'+id+'.json',new TextEncoder().encode(JSON.stringify(caps.get(id)))]);
   if(S.vers.length)files.push(['versions.json',new TextEncoder().encode(JSON.stringify(S.vers))]);
+  if(S.share)files.push(['share.json',new TextEncoder().encode(JSON.stringify({...S.share,who:sharedWith(S.share.id),loose:!!loose}))]);
   return zip([['project.json',new TextEncoder().encode(JSON.stringify({app:'Woodshed',v:2,project:S.p,assets:names}))],...files])}
 export async function unpackProject(ab){const z=unzip(ab),j=JSON.parse(new TextDecoder().decode(z.get('project.json')));if(!j.project?.tracks)throw Error('This file is not a Woodshed project.');
   for(const id in j.assets){const d=z.get('audio/'+id+'.wav');if(d&&!assets.has(id)){assets.set(id,{id,name:j.assets[id],buffer:readWav(d)})}}for(const[k,v]of z)if(/^plugins\/.+\.json$/.test(k))states.set(k.slice(8,-5),JSON.parse(new TextDecoder().decode(v)));else if(/^captures\/.+\.json$/.test(k))caps.set(k.slice(9,-5),JSON.parse(new TextDecoder().decode(v)));
-  const vs=z.get('versions.json');S.vers=vs?JSON.parse(new TextDecoder().decode(vs)):[];emit('vers');S.p=j.project;S.sel.clear();S.notes.clear();S.editRegion=null;S.selTrack=S.p.tracks[0]?.id||null;S.dirty=false;E.pos=0;resetHistory();return j.v||1}
+  const vs=z.get('versions.json');S.vers=vs?JSON.parse(new TextDecoder().decode(vs)):[];try{const k=z.get('share.json');S.share=k?okShare(JSON.parse(new TextDecoder().decode(k))):null}catch{S.share=null}S.offer=null;emit('vers');S.p=j.project;S.sel.clear();S.notes.clear();S.editRegion=null;S.selTrack=S.p.tracks[0]?.id||null;S.dirty=false;E.pos=0;resetHistory();return j.v||1}
 /** Own WAV reader, so stored audio keeps its exact sample rate and length. */
 export function readWav(ab){const v=new DataView(ab);let o=12,C,sr,bits;while(o<ab.byteLength-8){const id=v.getUint32(o),z=v.getUint32(o+4,true);if(id===0x666d7420){C=v.getUint16(o+10,true);sr=v.getUint32(o+12,true);bits=v.getUint16(o+22,true)}else if(id===0x64617461){const B=bits/8,n=Math.floor(Math.min(z,ab.byteLength-o-8)/(B*C)),b=new AudioBuffer({length:Math.max(1,n),numberOfChannels:C,sampleRate:sr}),u=new Uint8Array(ab,o+8);for(let c=0;c<C;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++){const p=(i*C+c)*B;d[i]=B===3?((u[p]<<8|u[p+1]<<16|u[p+2]<<24)>>8)/8388607:((u[p]|u[p+1]<<8)<<16>>16)/32767}}return b}o+=8+z+(z&1)}throw Error('Bad WAV')}
 /* ---- MP3 ---- */

@@ -131,7 +131,7 @@ const wave=(m,b)=>{const x=b/m.beats+(m.ph||0),q=x-Math.floor(x);switch(m.shape)
 const lower=(a,b)=>{let l=0,h=a.length;while(l<h){const m=l+h>>1;if(a[m].b<b-1e-9)l=m+1;else h=m}return l};
 export function regionNotes(r,p=S.p){return r.type==='drum'?drumNotes(r):r.type==='band'?bandNotes(r,p):r.notes||[]}
 /** Notes let go while the pedal is down ring until it comes up, or until the same key is struck again. */
-export function pedalled(ns,sus){const P=[...sus].sort((a,b)=>a.s-b.s),B=P.map(x=>({b:x.s})),next=new Map();return[...ns].sort((a,b)=>b.s-a.s).map(n=>{const e=n.s+n.l,again=next.get(n.p)??Infinity;next.set(n.p,n.s);let i=lower(B,e+1e-6);if(!(P[i-1]?.v>=.5))return n;while(i<P.length&&P[i].v>=.5)i++;return{...n,l:Math.max(n.l,Math.min(P[i]?.s??1e6,again)-n.s)}}).reverse()}
+export function pedalled(ns,sus){const P=[...sus].sort((a,b)=>a.s-b.s),B=P.map(x=>({b:x.s})),next=new Map();return[...ns].sort((a,b)=>b.s-a.s).map(n=>{const e=n.s+n.l,again=next.get(n.p)??Infinity;next.set(n.p,n.s);let i=lower(B,e+1e-6);if(lower(B,n.s+1e-6)&&P[lower(B,n.s+1e-6)-1].v>=.5&&!n.f)n={...n,f:'ped'};if(!(P[i-1]?.v>=.5))return n;while(i<P.length&&P[i].v>=.5)i++;return{...n,l:Math.max(n.l,Math.min(P[i]?.s??1e6,again)-n.s)}}).reverse()}
 export function noteEvents(t,p=S.p){const ev=[];const drum=t.inst?.e==='drm';
   for(const r of t.regions){if(r.mute||r.type==='audio')continue;const off=r.off||0,E=rEnd(r);let ns=regionNotes(r,p);if(r.sus?.length&&!drum)ns=pedalled(ns,r.sus);if(t.arp?.on&&!drum)ns=arpeggiate(ns,t.arp,off+r.len);
     for(let k=0;r.start+k*r.len<E-1e-6;k++){const o=r.start+k*r.len-off,pe=Math.min(E,r.start+(k+1)*r.len);
@@ -203,7 +203,7 @@ const recN=new Map();
 export function noteOn(p,v=.8,tid=S.selTrack){const t=track(tid),c=E.g.ch.get(tid);if(!t||!c?.inst)return;const k=tid+':'+p;const now=E.ctx.currentTime,old=E.held.get(k);if(!E.quiet)emit('played',{on:true,p,v,tid,t:now});
   // Struck again while it still sounds, from the key or the pedal: the first note ends here, also in the recording.
   if(old){E.held.delete(k);E.susHeld.delete(k);old.voice?.off(now);endRecNote(k)}
-  if(t.arp?.on&&t.inst.e!=='drm'){E.held.set(k,{arp:true,p,v,tid});startArp(tid)}else E.held.set(k,{voice:c.inst.noteOn(p,v,now),p,v,tid});
+  if(t.arp?.on&&t.inst.e!=='drm'){E.held.set(k,{arp:true,p,v,tid});startArp(tid)}else E.held.set(k,{voice:c.inst.noteOn(p,v,now,E.sus?'ped':undefined),p,v,tid});
   if(E.recording&&rec.midi.has(tid)){const b=recPos();if(b!=null)recN.set(k,{p,v,b,loop:rec.wraps()})}emit('key',p,true,tid)}
 export function noteOff(p,tid=S.selTrack){if(!E.held.has(tid+':'+p))for(const h of E.held.values())if(h.p===p&&!E.susHeld.has(h.tid+':'+p)){tid=h.tid;break}const k=tid+':'+p,h=E.held.get(k);if(!h)return;if(E.sus){E.susHeld.add(k);endRecNote(k);emit('played',{p,tid,t:E.ctx.currentTime});emit('key',p,false,tid);return}E.held.delete(k);h.voice?.off(E.ctx.currentTime);endRecNote(k);emit('played',{p,tid,t:E.ctx.currentTime});emit('key',p,false,tid)}
 function endRecNote(k){const n=recN.get(k);if(!n)return;recN.delete(k);if(!E.playing)return;let e=recPos();const tid=k.split(':')[0];if(e==null||e<n.b)e=cyc()?.end??n.b+.25;rec.midi.get(tid)?.push({p:n.p,s:n.b,l:Math.max(.05,e-n.b),v:n.v,lp:n.loop})}

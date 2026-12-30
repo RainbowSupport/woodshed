@@ -8,6 +8,7 @@ import {caps} from './captures.js';
 import {toast} from './ui.js';
 import {addVersion} from './versions.js';
 import {Doc,shared,okSong,diff} from './sync.js';
+import {newKeys,okShare,songs} from './mailbox.js';
 import {isOnline,openDoor,shutDoor,call,Line,net,rnd,me,whoami,cleanName,packSound,openSound,post} from './link.js';
 export const MAX=8,COLORS=['#7fd753','#5bb0f0','#f0a63c','#e868a0','#a98bf5','#4fd6c4','#f06a50','#d9d24a'];
 /** The room I am in, or null. {code,title,pub,host,members,...} */
@@ -45,7 +46,7 @@ async function file(line,m,data){const id=String(m.id||''),x=id.slice(2);if(!roo
 const lineOn=o=>({file:(m,d)=>file(o.line(),m,d),part:(m,n)=>{if(!room||m.size<4e5)return;const t=Date.now();if(t-(room.gt||0)<250&&n<m.size)return;room.gt=t;room.got=n<m.size?Math.round(n/m.size*100):null;say()}});
 /* ---- opening a room ---- */
 /** o: {title, pub, ask} */
-export async function openRoom(o){await whoami();if(room)leave();room={code:rnd(6),ep:rnd(8),hist:[],known:new Set(),title:cleanName(o.title,40)||S.p.name,pub:!!o.pub,ask:!!o.ask,host:true,lines:new Map(),chat:[],asked:new Map(),waits:new Map(),bans:new Set(),knocks:[],together:false,members:[{code:me.code,name:me.name,color:COLORS[0],host:true}],state:'on'};addVersion('Before the room');start(true);stand();say();return room}
+export async function openRoom(o){await whoami();if(room)leave();room={keep:S.share?{id:S.share.id,key:S.share.key,last:S.share.head}:newKeys(),code:rnd(6),ep:rnd(8),hist:[],known:new Set(),title:cleanName(o.title,40)||S.p.name,pub:!!o.pub,ask:!!o.ask,host:true,lines:new Map(),chat:[],asked:new Map(),waits:new Map(),bans:new Set(),knocks:[],together:false,members:[{code:me.code,name:me.name,color:COLORS[0],host:true}],state:'on'};addVersion('Before the room');start(true);stand();say();return room}
 /** Host: be reachable under the room's code, and keep checking that calls to it really end up here. */
 function stand(){const r=room;r.tick=0;reach(r);r.an=setInterval(()=>r===room&&r.pub&&r.net&&announce(),240000);r.hk=setInterval(()=>{if(room!==r)return;if(r.hq||(r.calmed=(r.calmed||0)+1)%3===0){r.hq=false;const h={k:'sum',q:r.doc.seq,h:r.doc.hash()};for(const l of r.lines.values())if(l.mem)l.say(h)}
   if(r.dark||!r.lines.size&&r.known.size||Date.now()-(r.moved||0)<60000||++r.tick%4===0)check(r)},5000)}
@@ -71,7 +72,7 @@ function arrive(r,t){if(room!==r||!r.host||r.lines.size>24)return t.end();const 
 function knock(r,l){const w=l.peer;if(w.look){if(w.code===me.code)return;const x=okRank(w.look,w.code);if(r.known.has(w.code)){l.say({k:'host',...rank(r)});if(beats(x,rank(r)))setTimeout(()=>room===r&&r.host&&stepDown(r),300)}return}const no=why=>{l.say({k:'no',why});setTimeout(()=>l.close('refused'),400)};if(r.bans.has(w.code)||blocked().some(x=>x.code===w.code))return no('refused');const was=r.members.find(m=>m.code===w.code);if(w.code===me.code)return no('self');if(!was&&r.members.length>=MAX)return no('full');
   if(r.ask&&!was&&!isFriend.f(w.code)&&!r.let?.has(w.code)){r.knocks.push(l);l.say({k:'wait'});say();emit('knock',w.name);return}admit(r,l)}
 export function answerKnock(l,yes){const r=room;if(!r)return;r.knocks=r.knocks.filter(x=>x!==l);if(yes&&!l.dead)admit(r,l);else{l.say({k:'no',why:'refused'});setTimeout(()=>l.close('refused'),400)}say()}
-function admit(r,l){const w=l.peer;scan();for(const[id,x]of r.lines)if(x!==l&&x.mem?.code===w.code){x.mem=null;x.close('again')}let m=r.members.find(x=>x.code===w.code);if(!m){m={code:w.code,name:w.name,color:COLORS.find(c=>!r.members.some(x=>x.color===c))||COLORS[r.members.length%8]};r.members.push(m);tell(m.name+' joined.');addVersion('When '+m.name+' joined')}m.name=w.name;m.away=false;l.mem=m;r.known.add(w.code);l.say({k:'in',ep:r.ep,hist:r.hist,code:r.code,title:r.title,pub:r.pub,members:r.members,p:r.doc.base,q:r.doc.seq,chat:r.chat.slice(-60)});roster();if(r.pub)announce();say()}
+function admit(r,l){const w=l.peer;scan();for(const[id,x]of r.lines)if(x!==l&&x.mem?.code===w.code){x.mem=null;x.close('again')}let m=r.members.find(x=>x.code===w.code);if(!m){m={code:w.code,name:w.name,color:COLORS.find(c=>!r.members.some(x=>x.color===c))||COLORS[r.members.length%8]};r.members.push(m);tell(m.name+' joined.');addVersion('When '+m.name+' joined')}m.name=w.name;m.away=false;l.mem=m;r.known.add(w.code);l.say({k:'in',keep:r.pub?null:r.keep,ep:r.ep,hist:r.hist,code:r.code,title:r.title,pub:r.pub,members:r.members,p:r.doc.base,q:r.doc.seq,chat:r.chat.slice(-60)});roster();if(r.pub)announce();say()}
 const tell=t=>{const c={t,sys:1,at:Date.now()};room.chat.push(c);if(room.host)for(const l of room.lines.values())if(l.mem)l.say({k:'chat',c});emit('chat',c)};
 const roster=()=>{const r=room;for(const l of r.lines.values())if(l.mem)l.say({k:'who',members:r.members,pub:r.pub,title:r.title})};
 function gone(r,id,l,why){r.lines.delete(id);r.knocks=r.knocks.filter(x=>x!==l);if(room!==r)return;const m=l.mem;if(m&&r.members.includes(m)){if(why==='lost'||why==='slow'){m.away=true;if(!r.lines.size)check(r);m.at=null;setTimeout(()=>{if(room===r&&m.away&&r.members.includes(m)){r.members=r.members.filter(x=>x!==m);tell(m.name+' lost the connection.');roster();say()}},40000)}else{r.members=r.members.filter(x=>x!==m);tell(m.name+' left.');if(r.pub)announce()}roster()}say()}
@@ -83,8 +84,11 @@ function fromGuest(r,l,m){if(room!==r||!l.mem)return;const w=l.mem;if(m.k==='ops
   else if(m.k==='at'){if(!calm(l,20))return;w.at=okAt(m.at);for(const x of r.lines.values())if(x!==l&&x.mem)x.say({k:'at',code:w.code,at:w.at});emit('at')}
   else if(m.k==='chat'){const t=cleanName(m.t,500);if(!t||!calm(l,3000))return;const c={from:w.code,name:w.name,color:w.color,t,at:Date.now()};r.chat.push(c);for(const x of r.lines.values())if(x.mem)x.say({k:'chat',c});emit('chat',c);say()}
   else if(m.k==='go'){const g=okGo(m);if(!g)return;for(const x of r.lines.values())if(x!==l&&x.mem)x.say({k:'go',...g,name:w.name});follow(g,w.name)}
+  else if(m.k==='kept'){kept(m.id,l)}
   else if(m.k==='name'){w.name=cleanName(m.name)||w.name;roster();say()}
   else if(m.k==='bye')l.close('left')}
+/** Somebody kept the shared song: the next save anywhere follows from that one. */
+export function kept(id,from){const r=room;if(!r?.keep)return;id=String(id).slice(0,80);if(!from)scan();r.keep.last=id;if(r.host){for(const x of r.lines.values())if(x!==from&&x.mem)x.say({k:'kept',id})}else r.up?.say({k:'kept',id})}
 /** Host: puts somebody out. ban: and keeps them out of this room. */
 export function remove(m){const r=room;if(!r?.host)return;r.bans.add(m.code);r.known.delete(m.code);r.members=r.members.filter(x=>x.code!==m.code);for(const l of r.lines.values())if(l.mem?.code===m.code){l.mem=null;l.say({k:'no',why:'removed'});setTimeout(()=>l.close('refused'),400)}tell(m.name+' was removed.');roster();if(r.pub)announce();say()}
 /* ---- joining ---- */
@@ -105,8 +109,8 @@ function stepDown(r){scan();const old=r.doc;for(const l of r.lines.values())if(l
 function takeOver(r){scan();if(r.oldHost)r.known.add(r.oldHost);r.hist=[...r.hist,{ep:r.ep,q:r.doc.seq}].slice(-40);r.ep=rnd(8);r.host=true;r.moved=Date.now();r.dark=false;r.none=0;r.state='on';r.handed=false;r.why=null;r.members=r.members.filter(m=>m.code!==r.oldHost);for(const m of r.members){m.host=m.code===me.code;if(!m.host){m.away=true;setTimeout(()=>{if(room===r&&m.away&&r.members.includes(m)){r.members=r.members.filter(x=>x!==m);roster();say()}},60000)}}
   const old=r.doc;r.doc=new Doc(song,outHost,true);r.doc.seq=old.seq+1000;for(const x of old.pend)log(x.ops,r.doc.seq);/* what I had sent but the old host never confirmed */r.doc.undoS=old.undoS;r.doc.redoS=old.redoS;share.doc=r.doc;r.asked.clear();stand();tell('You are hosting the room now.');say();needs()}
 function fromHost(r,l,m){if(room!==r||r.up!==l)return;
-  if(m.k==='in'){if(!okSong(m.p)){r.why='version';l.close();return}r.title=cleanName(m.title,40);r.pub=!!m.pub;r.members=okWho(m.members);for(const x of r.members)if(x.code!==me.code)r.known.add(x.code);const more=extras(r,m);r.ep=String(m.ep||'');r.hist=(Array.isArray(m.hist)?m.hist:[]).slice(-40).map(x=>({ep:String(x.ep),q:+x.q||0}));r.chat=(Array.isArray(m.chat)?m.chat:[]).map(okChat).filter(Boolean);
-    if(r.state==='joining'){stop();const p={...newProject(),...m.p};p.tracks=p.tracks.map(t=>({...t,solo:false,arm:false,monitor:false,input:'1'}));r.fresh?.();S.p=p;S.vers=[];S.path=null;S.sel.clear();S.notes.clear();S.editRegion=null;S.selTrack=p.tracks[0]?.id||null;E.pos=0;start(false);r.doc.seq=m.q;r.state='on';seen([{p:['tracks']}]);emit('vers');E.pos=0;emit('transport');r.okay(r)}
+  if(m.k==='in'){if(!okSong(m.p)){r.why='version';l.close();return}r.title=cleanName(m.title,40);r.pub=!!m.pub;if(okShare(m.keep))r.keep={...okShare(m.keep),last:m.keep.last?String(m.keep.last).slice(0,80):null};r.members=okWho(m.members);for(const x of r.members)if(x.code!==me.code)r.known.add(x.code);const more=extras(r,m);r.ep=String(m.ep||'');r.hist=(Array.isArray(m.hist)?m.hist:[]).slice(-40).map(x=>({ep:String(x.ep),q:+x.q||0}));r.chat=(Array.isArray(m.chat)?m.chat:[]).map(okChat).filter(Boolean);
+    if(r.state==='joining'){stop();const p={...newProject(),...m.p};p.tracks=p.tracks.map(t=>({...t,solo:false,arm:false,monitor:false,input:'1'}));r.fresh?.();S.p=p;S.offer=null;const kn=!r.pub&&songs.get(r.keep?.id);S.share=kn?{id:kn.id,key:kn.key,title:kn.title,head:kn.steps.has(r.keep.last)?r.keep.last:null}:null;S.vers=[];S.path=null;S.sel.clear();S.notes.clear();S.editRegion=null;S.selTrack=p.tracks[0]?.id||null;E.pos=0;start(false);r.doc.seq=m.q;r.state='on';seen([{p:['tracks']}]);emit('vers');E.pos=0;emit('transport');r.okay(r)}
     else{r.state='on';r.handed=false;r.doc.scan();const back=r.doc.pend=[...more,...r.doc.pend];r.doc.full(m.p,m.q);r.doc.pend=[];for(const x of back){const n=++r.doc.n;r.doc.pend.push({n,ops:x.ops});l.say({k:'ops',ops:x.ops,n})}r.asked.clear();seen([{p:['tracks']}])}sendAt(true);say();return}
   if(m.k==='wait'){r.waiting=true;say();return}if(m.k==='no'){r.why=WHY[m.why]?m.why:'refused';l.close();return}if(m.k==='shut'){r.why='closed';l.close();return}if(!r.doc)return;
   if(m.k==='ops'){const g=r.doc.got(m.ops,m.q,m.n);if(g==='gap')l.say({k:'all'});else{if(g&&Array.isArray(m.ops))log(m.ops,m.q);if(g?.length)seen(g)}}
@@ -117,6 +121,7 @@ function fromHost(r,l,m){if(room!==r||r.up!==l)return;
   else if(m.k==='chat'){const c=okChat(m.c);if(c){r.chat.push(c);emit('chat',c);say()}}
   else if(m.k==='want'){if(Array.isArray(m.ids))for(const id of m.ids.slice(0,500))if(typeof id==='string')give(l,id)}
   else if(m.k==='go'){const g=okGo(m);if(g)follow(g,cleanName(m.name))}
+  else if(m.k==='kept'){if(r.keep)r.keep.last=String(m.id).slice(0,80)}
   else if(m.k==='hand'){r.handed=true}
   else if(m.k==='move'){r.hold=Date.now()+40000}}
 const okWho=(L,old=[])=>(Array.isArray(L)?L:[]).slice(0,MAX+2).map(m=>({code:String(m.code).slice(0,20),name:cleanName(m.name)||'Player',color:COLORS.includes(m.color)?m.color:COLORS[0],host:!!m.host,away:!!m.away,at:old.find(x=>x.code===m.code)?.at||okAt(m.at)}));

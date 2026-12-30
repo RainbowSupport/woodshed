@@ -1,0 +1,8 @@
+// Keeps the recordings of instruments the user made and saved, on this computer. Songs carry their own copy.
+import {setShelf,ownAssets} from './instruments.js';import {assets} from './model.js';
+const db=new Promise(ok=>{try{const q=indexedDB.open('woodshed-instruments',1);q.onupgradeneeded=()=>q.result.createObjectStore('files',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)}catch{ok(null)}});
+const run=async(w,f)=>{const d=await db;if(!d)throw Error('This computer’s storage for sounds could not be opened.');return new Promise((ok,no)=>{const t=d.transaction('files',w?'readwrite':'readonly');let r;f(t.objectStore('files'),v=>r=v);t.oncomplete=()=>ok(r);t.onerror=t.onabort=()=>no(t.error||Error('There may be too little free space.'))})};
+export const to16=d=>{const o=new Int16Array(d.length);for(let i=0;i<d.length;i++)o[i]=Math.max(-32767,Math.min(32767,Math.round(d[i]*32767)));return o};
+export const keepOwn=inst=>run(true,s=>{for(const id of ownAssets(inst)){const a=assets.get(id);if(a)s.put({id,name:a.name,sr:a.buffer.sampleRate,ch:Array.from({length:a.buffer.numberOfChannels},(_,c)=>to16(a.buffer.getChannelData(c)).buffer)})}});
+export const dropOwn=(inst,others=[])=>{const used=new Set(others.flatMap(ownAssets));return run(true,s=>{for(const id of ownAssets(inst))if(!used.has(id))s.delete(id)}).catch(e=>console.warn(e))};
+setShelf(async id=>{try{const x=await run(false,(s,ok)=>{const q=s.get(id);q.onsuccess=()=>ok(q.result)});if(!x)return null;const b=new AudioBuffer({length:x.ch[0].byteLength/2,numberOfChannels:x.ch.length,sampleRate:x.sr});x.ch.forEach((c,i)=>b.copyToChannel(Float32Array.from(new Int16Array(c),v=>v/32767),i));return{id,name:x.name,buffer:b}}catch(e){console.warn(e);return null}});

@@ -163,7 +163,7 @@ const ALT={35:[36],36:[35],37:[38,40],38:[40,37],40:[38,37],42:[44,46],44:[42,46
 const altOf=(p,has)=>has(p)?p:famOf(p)==='toms'?[41,43,45,47,48,50].filter(has).sort((a,b)=>Math.abs(a-p)-Math.abs(b-p))[0]:ALT[p]?.find(has);
 const clampN=(v,a,b)=>v<a?a:v>b?b:v,WGAIN=[1,1.3,1.3,1];
 class Inst extends AudioWorkletProcessor{
-  constructor(o){super();const q=o.processorOptions;this.kind=q.kind;this.P=q.p;this.Z=q.zones||[];this.lo=127;this.hi=0;for(const z of this.Z){this.lo=Math.min(this.lo,z.kl);this.hi=Math.max(this.hi,z.kh)}
+  constructor(o){super();const q=o.processorOptions;this.kind=q.kind;this.P=q.p;this.Z=q.zones||[];this.lo=127;this.hi=0;for(const z of this.Z){this.lo=Math.min(this.lo,z.kl);this.hi=Math.max(this.hi,z.kh);if(z.pd)this.pd=true}
     this.q=[];this.v=[];this.ex=new Map();this.bend=0;this.bendT=0;this.mod=0;this.lph=0;this.cut=Math.log2(q.p.cut||1000);this.cutT=this.cut;this.max=q.kind==='syn'?32:this.kind==='drm'?72:96;this.dead=false;this.port.onmessage=e=>this.msg(e.data)}
   msg(m){if(m.s){for(const s of m.s)SM.set(s.id,s);return}if(m.drop){for(const f of m.drop)SM.delete(f);return}if(m.ping!=null){this.port.postMessage({pong:m.ping,n:this.v.length});return}if(m.end){this.dead=true;return}
     if(m.k==='all'){this.q=this.q.filter(e=>e.k==='set');for(const v of this.v)this.rel(v,.006);return}
@@ -173,7 +173,7 @@ class Inst extends AudioWorkletProcessor{
       case'bend':this.bendT=m.v;break;case'mod':this.mod=m.v;break;case'set':this.P[m.n]=m.v;if(m.v&&this.kind==='drm'&&m.n[0]==='x')for(const v of this.v)if('x'+v.fm===m.n)this.rel(v,.012);if(m.n==='cut')this.cutT=Math.log2(m.v)}
     if(this.v.length>this.max)this.rel(this.v.find(v=>!v.rel)||this.v[0],.004)}
   smpOn(m){const P=this.P,V=Math.round(clampN(m.v,.01,1)*127),dr=this.kind==='drm',fm=dr?m.f||famOf(m.p):'';if(dr){if(P['x'+fm])return;const q=altOf(m.p,k=>this.Z.some(z=>k>=z.kl&&k<=z.kh));if(q!=null&&q!==m.p)m={...m,p:q}}const p=dr?m.p:clampN(m.p,this.lo,this.hi),parts=[],rr=this.rr=(this.rr??-1)+1;let ex=0;
-    for(const z of this.Z){if(p<z.kl||p>z.kh||V<z.vl||V>z.vh||z.rn&&rr%z.rn!==z.rr)continue;const s=SM.get(z.f);if(!s)continue;const fam=dr?P[fm]||0:0,pk=(V/127)**1.7*10**((fam-(z.at||0))/20)*.9/32767,a=dr?.0005:Math.max(.002,z.a||0,P.a||0),S=z.s??1;let h=a+(z.h||0),dk=1,tg=1;
+    for(const z of this.Z){if(p<z.kl||p>z.kh||V<z.vl||V>z.vh||z.rn&&rr%z.rn!==z.rr||this.pd&&!!z.pd!==(m.f==='ped'))continue;const s=SM.get(z.f);if(!s)continue;const fam=dr?P[fm]||0:0,pk=(V/127)**1.7*10**((fam-(z.at||0))/20)*.9/32767,a=dr?.0005:Math.max(.002,z.a||0,P.a||0),S=z.s??1;let h=a+(z.h||0),dk=1,tg=1;
       if(dr&&P.dec<.99){h=a+.01;tg=0;dk=Math.exp(-CR/(sampleRate*(.02+P.dec**2*1.2)))}else if(S<.999){tg=Math.max(S,.0004);const dt=Math.max(.001,(z.d||0)*Math.min(1,-20*Math.log10(tg)/100));dk=tg**(CR/(sampleRate*dt))}
       const pan=z.pan||0,st=s.ch.length>1,ang=(pan+1)*Math.PI/4;ex=ex||z.ex||0;
       parts.push({L:s.ch[0],R:st?s.ch[1]:null,n:s.ch[0].length,pos:0,inc:s.sr/sampleRate*2**(((m.p-z.root)*(z.sc??100)+(z.tune||0)+(dr?P.tune*100:0))/1200),ls:z.le?z.ls*s.sr:0,le:z.le?Math.min(z.le*s.sr,s.ch[0].length-1):0,gl:st?(pan>0?1-pan:1):Math.cos(ang),gr:st?(pan<0?1+pan:1):Math.sin(ang),pk,a,h,dk,tg,flr:dr&&P.dec<.99?0:tg,t:0,e:0,d:1,rel:false,rk:1,rt:Math.max(.02,(z.r||.1)/9)*(P.r||1),fc:(z.fc||2e4)<14000?z.fc:0,me:z.me||0,ma:z.ma||0,md:z.md||0,ms:z.ms??1,z1:0,z2:0,y1:0,y2:0,ft:-1})}

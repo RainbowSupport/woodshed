@@ -53,6 +53,8 @@ let last='',undoS=[],redoS=[];
 /** While a room is open its shared copy of the song looks after undo, so that nobody takes back somebody else's work. */
 export const share={doc:null};
 export function resetHistory(){last=JSON.stringify(S.p);undoS=[];redoS=[]}
+/** Puts somebody else's changes into every state that undo can go back to, so that undo takes back only what was done here. Far steps are let go. */
+export function rebase(f){if(share.doc)return;const go=e=>{const p=JSON.parse(e[1]);f(p);return[e[0],JSON.stringify(p)]};undoS=undoS.slice(-30).map(go);redoS=redoS.slice(-30).map(go);const p=JSON.parse(last||'null');if(p){f(p);last=JSON.stringify(p)}}
 export function commit(label='Edit'){if(share.doc){if(share.doc.commit(label)){S.dirty=true;emit('dirty')}emit('change');return}const j=JSON.stringify(S.p);if(j===last){emit('change');return}
   undoS.push([label,last]);if(undoS.length>150)undoS.shift();redoS=[];last=j;S.dirty=true;emit('change');emit('dirty')}
 export const touch=()=>emit('change');           // live update during a drag, committed later

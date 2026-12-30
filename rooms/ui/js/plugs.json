@@ -1,0 +1,10 @@
+{"checked":"2026-12-30","list":[
+{"id":"tone3000","name":"TONE3000","url":"https://tone3000.com/plugin","for":["gain","clean","body","mids","bite","low","top"],"kinds":["guitar","bass"],"what":"Plays recordings of real amps and pedals. Its search takes a clip of 2 to 30 seconds and lists the amps closest to it.","note":"Free. Loading its amps needs a free account."},
+{"id":"byod","name":"BYOD","url":"https://chowdsp.com/products.html","for":["gain"],"what":"A pedalboard of distortions and fuzzes to build your own chain from.","note":"Free and open source."},
+{"id":"tdrnova","name":"TDR Nova","url":"https://www.tokyodawn.net/tdr-nova/","for":["low","body","mids","bite","top"],"what":"An EQ whose bands can also react to loudness, for shaping a fixed EQ can’t do.","note":"Free edition."},
+{"id":"kotelnikov","name":"TDR Kotelnikov","url":"https://www.tokyodawn.net/tdr-kotelnikov/","for":["comp"],"what":"A clean compressor that evens out loudness without changing the tone much.","note":"Free edition."},
+{"id":"supermassive","name":"Valhalla Supermassive","url":"https://valhalladsp.com/shop/reverb/valhalla-supermassive/","for":["room"],"what":"Very long reverbs and echoes.","note":"Free. Windows and Mac."},
+{"id":"dragonfly","name":"Dragonfly Reverb","url":"https://michaelwillis.github.io/dragonfly-reverb/","for":["room"],"what":"Natural rooms, halls and plates.","note":"Free and open source."},
+{"id":"kilohearts","name":"Kilohearts Essentials","url":"https://kilohearts.com/products/kilohearts_essentials","for":["mod","oct"],"what":"A bundle of about 30 small effects, with a chorus, flanger, phaser and pitch shifter.","note":"Free with an account. Windows and Mac."},
+{"id":"spacemod","name":"Valhalla Space Modulator","url":"https://valhalladsp.com/shop/modulation/valhalla-space-modulator/","for":["mod"],"what":"Flangers and doublers, from soft to extreme.","note":"Free. Windows and Mac."},
+{"id":"airwindows","name":"Airwindows Consolidated","url":"https://airwindows.com/","for":["gain","top"],"kinds":["voice","other"],"what":"Hundreds of small effects in one plugin, with many kinds of tape and warmth.","note":"Free and open source."}]}

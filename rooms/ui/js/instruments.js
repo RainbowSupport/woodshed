@@ -2,6 +2,7 @@ import {endNode,rng} from './util.js';
 import {SYN_DEF,PATCHES} from './patches.js';
 import {PlugInst} from './plugins.js';
 import {OLD_PIANOS} from './library.js';
+import {assets} from './model.js';
 /* ---------- sample store ---------- */
 let zones=null;const bufs=new Map(),kits=new Map();
 export async function loadZones(){zones??=Object.assign({},...await Promise.all(['zones','packs','pianos','extra'].map(async n=>(await fetch('samples/'+n+'.json')).json())),{});for(const[o,n]of Object.entries(OLD_PIANOS))zones[o]??=zones[n];
@@ -22,9 +23,19 @@ function tidy(keep){let sum=0;const own=new Map();for(const[f,b]of bufs)if(b.ch)
   for(const[z,u]of[...uses].sort((a,b)=>a[1].t-b[1].t)){if(sum<LIMIT*.7)break;if(u.n>0||z===keep)continue;const gone=[];for(const x of zones[z].zones){const b=bufs.get(x.f);if(!b?.ch||own.has(x.f))continue;sum-=sizeOf(b);bufs.delete(x.f);gone.push(x.f)}uses.delete(z);for(const c of live){const s=sent.get(c.context);gone.forEach(f=>s?.delete(f));c.port.postMessage({drop:gone})}}}
 const use=(z,d)=>{const u=uses.get(z)||{n:0,t:0};u.n+=d;u.t=performance.now();uses.set(z,u)};const live=new Set();
 export async function preload(ctx,inst){if(!inst||inst.e==='syn'||inst.e==='vst')return;if(inst.z.startsWith('syn:')){kits.has(inst.z)||kits.set(inst.z,makeKit(ctx,inst.z.slice(4)));return}
-  await loadZones();if(!uses.has(inst.z))use(inst.z,0);tidy(inst.z);const fs=[...new Set(zones[inst.z].zones.map(z=>z.f))];await Promise.all(fs.map(f=>buf(ctx,f)))}
-export const isLoaded=inst=>!inst||inst.e==='syn'||inst.e==='vst'||(inst.z.startsWith('syn:')?kits.has(inst.z):!!zones&&zones[inst.z].zones.every(z=>!!bufs.get(z.f)?.ch));
+  if(isOwn(inst))return readyOwn(ctx,inst);await loadZones();if(!zones[inst.z])throw Error('This sound is not in this version of Woodshed.');if(!uses.has(inst.z))use(inst.z,0);tidy(inst.z);const fs=[...new Set(zones[inst.z].zones.map(z=>z.f))];await Promise.all(fs.map(f=>buf(ctx,f)))}
+export const isLoaded=inst=>!inst||inst.e==='syn'||inst.e==='vst'||(inst.z.startsWith('syn:')?kits.has(inst.z):!!zones&&!!zones[inst.z]&&zones[inst.z].zones.every(z=>!!bufs.get(z.f)?.ch));
 
+/* ---------- instruments made from the user's own recordings ---------- */
+// Their recordings travel with the song like any other. `own` in the track's instrument says which one plays where.
+export const isOwn=i=>typeof i?.z==='string'&&i.z.startsWith('own:')&&Array.isArray(i.own?.zones);
+export const ownAssets=i=>isOwn(i)?[...new Set(i.own.zones.map(z=>z.a))]:[];
+let shelf=null;/** Where recordings of saved instruments are kept on this computer: id -> asset or null. */export const setShelf=f=>shelf=f;
+const num=(v,lo,hi,d)=>{v=+v;return v>=lo&&v<=hi?v:d};
+async function readyOwn(ctx,i){const off=ctx instanceof OfflineAudioContext;await loadZones();if(!zones[i.z])zones[i.z]={name:i.own.name,zones:i.own.zones.slice(0,1200).map(z=>({f:'own:'+z.a,kl:num(z.kl,0,127,0),kh:num(z.kh,0,127,127),vl:num(z.vl,0,127,0),vh:num(z.vh,0,127,127),root:num(z.root,0,127,60),at:num(z.at,-60,60,0),tune:num(z.tune,-1200,1200,0),a:.0005,r:num(z.r,.05,60,1),...(z.pd?{pd:1}:{}),...(z.rn>1?{rn:num(z.rn,1,16,1),rr:num(z.rr,0,15,0)}:{}),...(z.le>z.ls?{ls:num(z.ls,0,600,0),le:num(z.le,0,600,0)}:{})}))};
+  if(!uses.has(i.z))use(i.z,0);tidy(i.z);for(const a of ownAssets(i)){const f='own:'+a;if(!assets.has(a)){const x=await shelf?.(a);if(x&&!assets.has(a))assets.set(a,x)}if(bufs.get(f)?.ch)continue;
+    // In a room, recordings can still be on their way.
+    for(let n=0;!assets.has(a)&&!off&&n<1500;n++)await new Promise(r=>setTimeout(r,400));const b=assets.get(a)?.buffer;if(b)bufs.set(f,pack(b))}}
 /* ---------- parameter descriptions for Smart Controls ---------- */
 const pc=v=>Math.round(v*100)+'%',x1=v=>v.toFixed(2)+'×',s=v=>v<1?Math.round(v*1000)+' ms':v.toFixed(2)+' s',st=v=>(v>0?'+':'')+v.toFixed(0)+' st',db=v=>(v>0?'+':'')+v.toFixed(1)+' dB',hz=v=>v>=1000?(v/1000).toFixed(1)+' kHz':Math.round(v)+' Hz';
 export const WAVES=['Sine','Triangle','Saw','Square'];
