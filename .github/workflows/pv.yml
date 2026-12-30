@@ -1,0 +1,30 @@
+name: Plugin check
+on: { push: { branches: [mac-test], paths: ["pv/**", .github/workflows/pv.yml] } }
+permissions: { contents: read }
+jobs:
+  win:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          curl.exe -sL -o pv.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip; Expand-Archive pv.zip v
+          Expand-Archive -LiteralPath pv/plug.zip x; $p=(Get-ChildItem x -Directory)[0].FullName; echo $p
+          $q=Start-Process v/pluginval.exe -ArgumentList "--strictness-level","8","--validate-in-process","--validate","`"$p`"" -Wait -PassThru -NoNewWindow -RedirectStandardOutput o.txt; Get-Content o.txt | Select-Object -Last 90; echo "EXIT $($q.ExitCode)"; exit $q.ExitCode
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -sL -o pv.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip; ditto -xk pv.zip v; mkdir x; ditto -xk pv/plug.zip x; p="$PWD/$(ls -d x/*.vst3)"; echo "$p"; file "$p"/Contents/MacOS/*
+          v/pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --validate-in-process --validate "$p" | tail -90; echo "EXIT ${PIPESTATUS[0]}"; exit ${PIPESTATUS[0]}
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -sL -o pv.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Linux.zip; unzip -q pv.zip -d v; unzip -q pv/plug.zip -d x; p="$PWD/$(ls -d x/*.vst3)"; sudo apt-get install -y -q xvfb libasound2t64 libfreetype6 libcurl4 >/dev/null 2>&1 || true
+          xvfb-run -a v/pluginval --strictness-level 8 --validate-in-process --validate "$p" | tail -90; echo "EXIT ${PIPESTATUS[0]}"; exit ${PIPESTATUS[0]}
