@@ -1,0 +1,14 @@
+name: Rooms check
+on: { push: { branches: [mac-test], paths: ["rooms/**", .github/workflows/rooms.yml] } }
+permissions: { contents: read }
+jobs:
+  meet:
+    strategy: { fail-fast: false, matrix: { include: [ { role: host, os: windows-2022 }, { role: guest, os: macos-15 } ] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm init -y && npm i playwright && npx playwright install chromium
+        working-directory: rooms
+      - run: node check.mjs ${{ matrix.role }} wscheck-${{ github.run_id }}
+        working-directory: rooms

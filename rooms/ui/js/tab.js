@@ -1,0 +1,24 @@
+// Guitar and bass tab for a MIDI region: every note gets a string and a fret that a hand can reach from the last ones.
+import {S,barLen,edit} from './model.js';
+import {h,noteName} from './util.js';
+import {toast} from './ui.js';
+export const TUNINGS={guitar:['Guitar, standard',[64,59,55,50,45,40]],half:['Guitar, half step down',[63,58,54,49,44,39]],drop:['Guitar, drop D',[64,59,55,50,45,38]],dropc:['Guitar, drop C',[62,57,53,48,43,36]],openg:['Guitar, open G',[62,59,55,50,43,38]],bass:['Bass, 4 strings',[43,38,33,28]],bass5:['Bass, 5 strings',[43,38,33,28,23]],uke:['Ukulele',[69,64,60,67]]};
+const FRETS=20;
+/** Every way to play these pitches at once: one string each. */
+function shapes(ps,T){let L=[[]];for(const p of ps){const N=[];for(const s of L)for(let i=0;i<T.length;i++){const f=p-T[i];if(f>=0&&f<=FRETS&&!s.some(x=>x.i===i))N.push([...s,{i,f,p}])}if(N.length)L=N;if(L.length>400)L=L.slice(0,400)}return L}
+/** [{s, l, at:[{i,f,p}]}] for notes {p,s,l}. Notes below or above the instrument move by octaves. */
+export function fret(notes,T){const lo=Math.min(...T),hi=Math.max(...T)+FRETS,G=new Map();for(const n of notes){let p=n.p;while(p<lo)p+=12;while(p>hi)p-=12;const s=Math.round(n.s*8)/8;const g=G.get(s)||{s,l:0,ps:new Set()};G.set(s,g);g.ps.add(p);g.l=Math.max(g.l,n.l)}
+  const E=[...G.values()].sort((a,b)=>a.s-b.s);let prev=[{c:0,h:null,from:null,sh:null}];const steps=[];
+  for(const e of E){const S0=shapes([...e.ps].sort((a,b)=>b-a).slice(0,T.length),T).map(sh=>{const F=sh.filter(x=>x.f).map(x=>x.f),a=F.length?Math.min(...F):null,z=F.length?Math.max(...F):null;return{sh,h:a,z,own:(a==null?0:(z-a>4?(z-a-4)*6:z-a)*.6+a*.13)+(sh.length<e.ps.size?20:0)}}).sort((x,y)=>x.own-y.own).slice(0,40);
+    const cur=S0.map(o=>{let best=1e9,from=null;for(const q of prev){const d=o.h==null||q.h==null?0:o.h>=q.h-1&&o.z<=q.h+4?Math.abs(o.h-q.h)*.15:Math.abs(o.h-q.h)*.8;if(q.c+d<best){best=q.c+d;from=q}}return{c:best+o.own,h:o.h??from.h,z:o.z,sh:o.sh,from}});steps.push([e,cur]);prev=cur}
+  let q=prev.reduce((a,b)=>b.c<a.c?b:a);const out=[];for(let k=steps.length-1;k>=0;k--){out.unshift({s:steps[k][0].s,l:steps[k][0].l,at:q.sh});q=q.from}return out}
+const pickT=(t,g)=>g.tab||(/^b-/.test(t.patch||'')||g.notes.length&&g.notes.reduce((a,n)=>a+n.p,0)/g.notes.length<46?'bass':'guitar');
+export function drawTab(root,t,get){const g=get();if(!g)return;const k=pickT(t,g),T=TUNINGS[k][1],off=g.off||0,bl=barLen(),N=g.notes.filter(n=>n.s>=off-1e-6&&n.s<off+g.len&&!n.m).map(n=>({p:n.p+(g.semi||0),s:n.s-off,l:n.l})),F=fret(N,T),bars=Math.max(1,Math.ceil(g.len/bl-1e-6)),n=T.length;
+  const W=Math.max(500,root.clientWidth-30),left=34,close=F.reduce((a,x,i)=>i?Math.min(a,x.s-F[i-1].s):a,bl),need=Math.max(150,bl/Math.max(.125,close)*20+34),per=Math.max(1,Math.min(bars,Math.floor((W-left)/need))),mw=(W-left)/per,gap=15,RH=n*gap+46,rows=Math.ceil(bars/per),NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');svg.setAttribute('width',W);svg.setAttribute('height',rows*RH+10);
+  const E=(m,a,tx)=>{const e=document.createElementNS(NS,m);for(const q in a)e.setAttribute(q,a[q]);if(tx!=null)e.textContent=tx;svg.append(e);return e};
+  for(let r=0;r<rows;r++){const y0=28+r*RH;T.forEach((p,i)=>{E('line',{x1:left-6,x2:W,y1:y0+i*gap,y2:y0+i*gap,class:'sl'});E('text',{x:4,y:y0+i*gap+4,class:'tn'},noteName(p).replace(/-?\d+$/,''))});E('line',{x1:left-6,x2:left-6,y1:y0,y2:y0+(n-1)*gap,class:'sl'});
+    for(let m=0;m<per&&r*per+m<bars;m++){const b=r*per+m,x0=left+m*mw;E('line',{x1:x0+mw-1,x2:x0+mw-1,y1:y0,y2:y0+(n-1)*gap,class:'sl'});E('text',{x:x0,y:y0-12,class:'bn'},Math.round(g.start/bl)+b+1);for(const e of F){if(e.s<b*bl-1e-6||e.s>=(b+1)*bl-1e-6)continue;const x=x0+12+(e.s-b*bl)/bl*(mw-22);for(const a of e.at){const w=a.f>9?17:11;E('rect',{x:x-w/2,y:y0+a.i*gap-7,width:w,height:14,class:'tb'});E('text',{x,y:y0+a.i*gap+4.5,class:'tf'},a.f)}}}}
+  const sel=h('select',{onchange:e=>edit('Tab tuning',()=>get().tab=e.target.value)},Object.entries(TUNINGS).map(([v,[nm]])=>h('option',{value:v,selected:v===k},nm)));
+  root.replaceChildren(h('div.shead',h('b',g.name),sel,h('button',{onclick:()=>{const x=asText(F,T,bars,bl,g);navigator.clipboard.writeText(x).then(()=>toast('The tab is copied as text.'),()=>toast('Could not copy.'))}},'Copy as text'),h('span','Frets are worked out for you; there is often more than one way to play a part.')),svg)}
+/** Plain text tab, four bars to a line, sixteen steps to a bar of four. */
+export function asText(F,T,bars,bl){const st=Math.round(bl*4),out=[];for(let r=0;r<bars;r+=4){const L=T.map(p=>noteName(p).replace(/-?\d+$/,'').padEnd(2)+'|');for(let b=r;b<Math.min(bars,r+4);b++){for(let i=0;i<st;i++){const a=F.filter(e=>Math.round(e.s*4)===b*st+i).flatMap(e=>e.at);T.forEach((_,k)=>{const x=a.find(q=>q.i===k);L[k]+=x?String(x.f).padEnd(2,'-')+'-':'---'})}for(let k=0;k<L.length;k++)L[k]+='|'}out.push(L.join('\n'))}return out.join('\n\n')}
