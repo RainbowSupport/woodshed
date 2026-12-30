@@ -1,0 +1,14 @@
+name: Model facts
+on: { push: { branches: [mac-test], paths: ["llm/facts*", .github/workflows/llm.yml] } }
+permissions: { contents: read }
+jobs:
+  facts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - run: |
+          curl -s https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=6 | jq -r '.[]|[.tag_name,.published_at,(.assets|length|tostring)]|@tsv'
+          curl -s https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=6 | jq -r '[.[]|select(.assets|length>10)][0]|.tag_name,(.assets[]|select(.name|test("win-(vulkan|cpu)-x64|macos|ubuntu-(vulkan-)?x64"))|[.name,.size,.digest]|@tsv)'
+          for m in unsloth/Qwen3.5-4B-GGUF unsloth/Qwen3.5-2B-GGUF; do curl -s "https://huggingface.co/api/models/$m" | jq -r '.id,.sha,.cardData.license,.gated'; curl -s "https://huggingface.co/api/models/$m/tree/main" | jq -r '.[]|select(.path|test("Q4_K_M|Q4_0|mmproj"))|[.path,.size,.lfs.oid]|@tsv'; done
+          curl -s "https://huggingface.co/api/models?author=Qwen&sort=createdAt&limit=30" | jq -r '.[].id' | head -30
+          curl -sIL https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf | grep -i "^HTTP\|^location\|content-length" | cut -c1-140
