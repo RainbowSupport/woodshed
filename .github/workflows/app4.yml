@@ -5,12 +5,12 @@ jobs:
   use:
     runs-on: windows-2022
     timeout-minutes: 18
-    strategy: { fail-fast: false, matrix: { part: [new, bg] } }
+    strategy: { fail-fast: false, matrix: { part: [use, new, bg] } }
     steps:
       - uses: actions/checkout@v4
       - run: npm init -y; npm i playwright-core
       - shell: pwsh
-        run: ./app4/get.ps1 v2.0-beta5 60 ${{matrix.part}}
+        run: ./app4/get.ps1 v2.0-beta6 60 ${{matrix.part}}
       - if: always()
         shell: bash
         run: for f in out/{ai2,ai3,qx}.png; do [ -f $f ] && { echo "JPG $f"; base64 -w0 $f | head -c 3000000; echo; echo END; }; done; true

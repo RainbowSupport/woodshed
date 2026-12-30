@@ -5,7 +5,7 @@ jobs:
   mac:
     runs-on: macos-15
     timeout-minutes: 18
-    strategy: { fail-fast: false, matrix: { part: [new, ai, bg] } }
+    strategy: { fail-fast: false, matrix: { part: [use, new, bg, ai] } }
     steps:
       - uses: actions/checkout@v4
       - run: npm init -y; npm i playwright-core

@@ -7,7 +7,7 @@ Remove-Item "$T\p?"; Start-Process "$T\s.exe" -ArgumentList '/S' -Wait
 $exe=(Get-ChildItem "$env:LOCALAPPDATA\Programs","$env:ProgramFiles" -Recurse -Filter Woodshed.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName; "installed: $exe"
 Start-Service Audiosrv -ErrorAction SilentlyContinue; $env:SHOT=$out; $env:SECS=$args[1]; $env:WAV="$here\app4\piano.wav"; $bad=0
 if($args[2] -eq 'use'){ node app4/apptest.mjs $exe; $bad+=$LASTEXITCODE }
-if($args[2] -eq 'new'){ foreach($f in 'elmk','eltone','elai'){ "--- $f"; node "app4/$f.mjs" $exe; $bad+=$LASTEXITCODE; Get-Process Woodshed,llama-server -ErrorAction SilentlyContinue | ForEach-Object { "left running: $($_.Name)" } ; Get-Process Woodshed -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 } }
+if($args[2] -eq 'new'){ foreach($f in 'eldir','elmk','eltone','elai'){ "--- $f"; node "app4/$f.mjs" $exe; $bad+=$LASTEXITCODE; Get-Process Woodshed,llama-server -ErrorAction SilentlyContinue | ForEach-Object { "left running: $($_.Name)" } ; Get-Process Woodshed -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 } }
 if($args[2] -eq 'bg'){ node app4/elbg.mjs $exe; $bad+=$LASTEXITCODE; Get-Process Woodshed -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
   # A copy that waits in the background must not stop the installer.
   $d=Join-Path $env:APPDATA 'Woodshed 2.0 Beta'; New-Item -ItemType Directory -Force $d | Out-Null; $d2=Get-ChildItem $env:APPDATA -Filter 'Woodshed*' | ForEach-Object FullName; "data folders: $d2"
