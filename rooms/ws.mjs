@@ -1,7 +1,0 @@
-const U='wss://0.peerjs.com/peerjs?key=peerjs&id=',r=()=>Math.random().toString(36).slice(2,12),sl=ms=>new Promise(r=>setTimeout(r,ms));
-const con=async(id,n)=>{const w=new WebSocket(U+id+'&token='+r()+'&version=1.5.5');w.got=[];w.onmessage=e=>w.got.push(String(e.data).slice(0,200));w.onclose=e=>console.log('WS   ',n,'closed',e.code,e.reason);w.onerror=e=>console.log('WS   ',n,'error',e.message);await sl(1500);return w};
-const real={sdp:{type:'offer',sdp:'v=0\r\n'},type:'data',connectionId:'dc_'+r(),label:'dc_x',reliable:true,serialization:'binary',browser:'chrome'};
-const T={real:['OFFER',real],plain:['OFFER',{rtc:1,cid:'x',sdp:'v=0'}],wsinreal:['OFFER',{...real,metadata:{hello:1}}],cand:['CANDIDATE',{candidate:{candidate:'candidate:1 1 udp 1 1.2.3.4 5 typ host',sdpMid:'0',sdpMLineIndex:0},type:'data',connectionId:'dc_x'}],answer:['ANSWER',{...real,sdp:{type:'answer',sdp:'v=0'}}]};
-for(const[k,[type,payload]]of Object.entries(T)){for(const pre of['','wshed-room-']){const id=pre+r(),a=await con(id,k+' A'),b=await con(r(),k+' B');b.send(JSON.stringify({type,dst:id,payload}));await sl(2000);console.log('WS',k,pre||'plain id','B state',b.readyState,'A got',JSON.stringify(a.got.slice(1)));for(const w of[a,b]){w.onclose=null;w.close()}}}
-{const b=await con(r(),'none B');b.send(JSON.stringify({type:'OFFER',dst:'nobody'+r(),payload:real}));await sl(8000);console.log('WS to nobody',b.readyState,b.got)}
-process.exit();
