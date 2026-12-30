@@ -3,7 +3,7 @@ on: { push: { branches: [mac-test], paths: ["rooms/**", .github/workflows/rooms.
 permissions: { contents: read }
 jobs:
   meet:
-    strategy: { fail-fast: false, matrix: { include: [ { role: host, os: windows-2022 }, { role: guest, os: macos-15 } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { role: host, os: windows-2022 }, { role: guest, os: ubuntu-24.04 } ] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
