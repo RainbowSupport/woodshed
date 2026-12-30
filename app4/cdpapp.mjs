@@ -1,0 +1,8 @@
+// Starts a packaged app and talks to its window and its main process through their debugging ports.
+import {spawn,execSync} from 'child_process';import {chromium} from 'playwright-core';let n=0;
+export async function launch({executablePath,args,env}){const p1=9400+n*2,p2=p1+1;n++;const pr=spawn(executablePath,['--inspect='+p2,'--remote-debugging-port='+p1,...args],{env,stdio:'ignore'});
+ let b;for(let i=0;i<120&&!b;i++){await new Promise(r=>setTimeout(r,500));b=await chromium.connectOverCDP('http://127.0.0.1:'+p1).catch(()=>null)}if(!b)throw Error('no window; exit '+pr.exitCode);
+ let w;for(let i=0;i<80&&!w;i++){w=b.contexts().flatMap(c=>c.pages()).find(p=>/index\.html|app:|localhost|file:/.test(p.url()));if(!w)await new Promise(r=>setTimeout(r,500))}if(!w)throw Error('no page '+b.contexts().flatMap(c=>c.pages()).map(p=>p.url()));
+ let ws,id=0;const wait=new Map();const open=async()=>{const [t]=await(await fetch('http://127.0.0.1:'+p2+'/json')).json();ws=new WebSocket(t.webSocketDebuggerUrl);ws.onmessage=e=>{const m=JSON.parse(e.data);wait.get(m.id)?.(m)};await new Promise(r=>ws.onopen=r)};
+ return{firstWindow:async()=>w,process:()=>({kill:()=>{try{process.platform==='win32'?execSync('taskkill /F /T /PID '+pr.pid,{stdio:'ignore'}):pr.kill('SIGKILL')}catch{}}}),
+ evaluate:async(f,a)=>{if(!ws)await open();const k=++id,m=await new Promise(r=>{wait.set(k,r);ws.send(JSON.stringify({id:k,method:'Runtime.evaluate',params:{expression:`(${f})(process.mainModule.require('electron'),${JSON.stringify(a)??'undefined'})`,awaitPromise:true,returnByValue:true,includeCommandLineAPI:true}}))});if(m.result?.exceptionDetails)throw Error(m.result.exceptionDetails.exception?.description);return m.result?.result?.value}}}
