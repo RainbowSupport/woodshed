@@ -4,12 +4,12 @@ const exe=process.argv[2],FEED=process.env.FEED,WIN=process.platform==='win32',M
 const DATA=WIN?process.env.APPDATA:MAC?path.join(os.homedir(),'Library/Application Support'):process.env.XDG_CONFIG_HOME||path.join(os.homedir(),'.config'),A=path.join(DATA,'Woodshed'),B=path.join(DATA,'Woodshed 2.0 Beta');fs.mkdirSync(DATA,{recursive:true});
 if(fs.existsSync(A)||fs.existsSync(B)){console.log('there is data here already',A);process.exit(3)}
 const go=async(x={})=>{const a=await el.launch({executablePath:exe,args:WIN||MAC?[]:['--no-sandbox'],env:{...process.env,...x}}),w=await a.firstWindow();await w.waitForFunction(()=>window.ws&&!document.querySelector('#splash'),null,{timeout:60000});return[a,w]};
-const kill=()=>{try{execSync(WIN?'taskkill /F /T /IM Woodshed.exe':'pkill -9 -f "'+exe+'"',{stdio:'ignore'})}catch{}};
+const kill=()=>{try{execSync(WIN?'taskkill /F /T /IM Woodshed.exe':'pkill -9 -f "^'+exe+'"',{stdio:'ignore'})}catch{}};
 const quit=async(a,w)=>{w.evaluate(()=>host.close()).catch(()=>{});for(let i=0;i<60&&a.exit()==null;i++)await W(200);if(a.exit()==null){console.log('had to stop it');kill()}await W(1500)};
 const set=(w,o)=>w.evaluate(o=>{for(const[k,v]of Object.entries(o))localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v))},o);
 let[a,w]=await go({WOODSHED_PROFILE:B});await set(w,{'ws-patches':[{name:'From beta'}],'ws-friends':[{code:'WS-AAAAA-BBBBB',name:'Pal'}]});await w.waitForTimeout(500);
-if(WIN){let held='open';try{fs.closeSync(fs.openSync(path.join(B,'Local Storage/leveldb/LOCK'),'r+'))}catch(e){held=e.code}ok('a running beta is noticed',held!=='open',held)}await quit(a,w);
-if(WIN){let held='open';try{fs.closeSync(fs.openSync(path.join(B,'Local Storage/leveldb/LOCK'),'r+'))}catch(e){held=e.code}ok('a closed beta too',held==='open',held)}
+if(WIN){let held='open';try{fs.closeSync(fs.openSync(path.join(B,'lockfile'),'r+'))}catch(e){held=e.code}ok('a running beta is noticed',held!=='open',held)}await quit(a,w);
+if(WIN){let held='open';try{fs.closeSync(fs.openSync(path.join(B,'lockfile'),'r+'))}catch(e){held=e.code}ok('a closed beta too',held==='ENOENT'||held==='open',held)}
 [a,w]=await go({WOODSHED_FEED:FEED});const v0=await w.evaluate(()=>host.version);await set(w,{'ws-patches':[{name:'From 1.2'}]});ok('starts as 1.2.6',v0==='1.2.6',v0);await w.evaluate(()=>host.updateState({check:true}));
 let s;const t0=Date.now();for(;;){s=await w.evaluate(()=>host.updateState());if(['ready','failed','current','manual'].includes(s.state)||Date.now()-t0>90000)break;await W(500)}ok('download',s.state==='ready',{...s,sec:Math.round((Date.now()-t0)/1000)});
 const u=await w.evaluate(()=>host.lookForUpdate());ok('offer',u?.version==='2.0.0',u);await W(2500);if(process.env.SHOT)await w.screenshot({path:path.join(process.env.SHOT,'offer.png')}).catch(()=>{});
