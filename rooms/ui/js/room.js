@@ -8,7 +8,7 @@ import {caps} from './captures.js';
 import {toast} from './ui.js';
 import {addVersion} from './versions.js';
 import {Doc,shared,okSong,diff} from './sync.js';
-import {Spot,Line,net,rnd,me,whoami,cleanName,packSound,openSound,post} from './link.js';
+import {Spot,Line,net,rnd,me,whoami,cleanName,packSound,openSound,post,tun} from './link.js';
 export const MAX=8,COLORS=['#7fd753','#5bb0f0','#f0a63c','#e868a0','#a98bf5','#4fd6c4','#f06a50','#d9d24a'];
 /** The room I am in, or null. {code,title,pub,host,members,...} */
 export let room=null;
@@ -44,12 +44,12 @@ const lineOn=o=>({file:(m,d)=>file(o.line(),m,d),part:(m,n)=>{if(!room||m.size<4
 /** o: {title, pub, ask} */
 export async function openRoom(o){await whoami();if(room)leave();room={code:rnd(6),title:cleanName(o.title,40)||S.p.name,pub:!!o.pub,ask:!!o.ask,host:true,lines:new Map(),chat:[],asked:new Map(),waits:new Map(),bans:new Set(),knocks:[],together:false,members:[{code:me.code,name:me.name,color:COLORS[0],host:true}],state:'on'};addVersion('Before the room');start(true);stand();say();return room}
 /** Host: be reachable under the room's code. */
-function stand(){const r=room;r.spot=new Spot(door(r.code),{msg:(src,t,p)=>hostMsg(r,src,p),up:()=>{if(room!==r)return;r.net=true;r.pub&&announce();say()},down:()=>{r.net=false;say()},taken:()=>r.moved?Date.now()-r.moved>12000&&!r.lines.size&&stepDown(r):takenCode(r)});r.an=setInterval(()=>r===room&&r.pub&&announce(),240000);r.hk=setInterval(()=>{if(room===r&&r.hq){r.hq=false;const h={k:'sum',q:r.doc.seq,h:r.doc.hash()};for(const l of r.lines.values())if(l.mem)l.say(h)}},7000)}
+function stand(){const r=room;tun();r.spot=new Spot(door(r.code),{msg:(src,t,p)=>hostMsg(r,src,p),up:()=>{if(room!==r)return;r.net=true;r.pub&&announce();say()},down:()=>{r.net=false;say()},taken:()=>r.moved?Date.now()-r.moved>12000&&!r.lines.size&&stepDown(r):takenCode(r)});r.an=setInterval(()=>r===room&&r.pub&&announce(),240000);r.hk=setInterval(()=>{if(room===r&&r.hq){r.hq=false;const h={k:'sum',q:r.doc.seq,h:r.doc.hash()};for(const l of r.lines.values())if(l.mem)l.say(h)}},7000)}
 function takenCode(r){if(room!==r||r.net)return;r.spot.close();clearInterval(r.an);clearInterval(r.hk);r.code=rnd(6);stand();say()}
 const announce=(shut,r=room)=>{const now=Date.now();if(!shut&&now-(r.said||0)<25000){r.st??=setTimeout(()=>{r.st=null;room===r&&announce()},25000);return}r.said=now;post({v:net.V,code:r.code,title:r.title,host:me.name,by:me.code,n:r.members.length,s:r.ps=(r.ps||0)+1,...(shut?{shut:1}:{})})};
 export function setPub(v){if(!room?.host||room.pub===v)return;if(!v)announce(true);room.pub=v;if(v)announce();roster();say()}
 export function setAsk(v){if(room?.host){room.ask=v;say()}}
-function hostMsg(r,src,p){if(room!==r||!r.host||!p?.rtc)return;const id=src+'|'+p.cid;let l=r.lines.get(id);if(p.sdp){if(l)return;if(r.lines.size>24)return;const o={line:()=>l};l=new Line(r.spot,src,p.cid,{msg:m=>fromGuest(r,l,m),open:()=>knock(r,l),close:why=>gone(r,id,l,why),...lineOn(o)},false);r.lines.set(id,l);l.offer(p).catch(()=>l.close('failed'))}else if(p.c)l?.cand(p.c)}
+function hostMsg(r,src,p){if(room!==r||!r.host||typeof p?.cid!=='string')return;const id=src+'|'+p.cid;let l=r.lines.get(id);if(p.sdp){if(l)return;if(r.lines.size>24)return;const o={line:()=>l};l=new Line(r.spot,src,p.cid,{msg:m=>fromGuest(r,l,m),open:()=>knock(r,l),close:why=>gone(r,id,l,why),...lineOn(o)},false);r.lines.set(id,l);l.offer(p).catch(()=>l.close('failed'))}else if(p.c)l?.cand(p.c);else if(p.ir)l?.ir(p.ir)}
 function knock(r,l){const w=l.peer;const no=why=>{l.say({k:'no',why});setTimeout(()=>l.close('refused'),400)};if(r.bans.has(w.code)||blocked().some(x=>x.code===w.code))return no('refused');const was=r.members.find(m=>m.code===w.code);if(w.code===me.code)return no('self');if(!was&&r.members.length>=MAX)return no('full');
   if(r.ask&&!was&&!isFriend.f(w.code)&&!r.let?.has(w.code)){r.knocks.push(l);l.say({k:'wait'});say();emit('knock',w.name);return}admit(r,l)}
 export function answerKnock(l,yes){const r=room;if(!r)return;r.knocks=r.knocks.filter(x=>x!==l);if(yes&&!l.dead)admit(r,l);else{l.say({k:'no',why:'refused'});setTimeout(()=>l.close('refused'),400)}say()}
@@ -71,11 +71,11 @@ function fromGuest(r,l,m){if(room!==r||!l.mem)return;const w=l.mem;if(m.k==='ops
 export function remove(m){const r=room;if(!r?.host)return;r.bans.add(m.code);r.members=r.members.filter(x=>x.code!==m.code);for(const l of r.lines.values())if(l.mem?.code===m.code){l.mem=null;l.say({k:'no',why:'removed'});setTimeout(()=>l.close('refused'),400)}tell(m.name+' was removed.');roster();if(r.pub)announce();say()}
 /* ---- joining ---- */
 /** Joins a room by its code. Resolves once inside; throws with a plain reason. */
-export async function joinRoom(code,o={}){await whoami();code=String(code).toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==6)throw Error('A room code has six letters and numbers.');if(room)leave();
+export async function joinRoom(code,o={}){await whoami();code=String(code).toUpperCase().replace(/[^A-Z0-9]/g,'');if(code.length!==6)throw Error('A room code has six letters and numbers.');if(room)leave();tun();
   const r=room={code,title:'',host:false,lines:new Map(),chat:[],asked:new Map(),waits:new Map(),bans:new Set(),knocks:[],together:false,members:[],state:'joining'};r.spot=new Spot('wshed-'+rnd(16).toLowerCase(),{msg:(s,t,p)=>upMsg(r,s,p),gone:s=>{if(!r.up?.heard)r.up?.close('nobody')}});say();
   try{await new Promise((ok,no)=>{r.no=no;r.okay=ok;dial(r)})}catch(e){if(room===r){quiet(r);room=null;say()}throw e}return r}
 function dial(r){const cid=rnd(8);let l;const o={line:()=>l};l=r.up=new Line(r.spot,door(r.code),cid,{msg:m=>fromHost(r,l,m),close:why=>upGone(r,l,why),...lineOn(o)},true)}
-function upMsg(r,src,p){const l=r.up;if(!l||p?.cid!==l.cid)return;if(p.sdp)l.answer(p).catch(()=>l.close('failed'));else if(p.c)l.cand(p.c)}
+function upMsg(r,src,p){const l=r.up;if(!l||p?.cid!==l.cid)return;if(p.sdp)l.answer(p).catch(()=>l.close('failed'));else if(p.c)l.cand(p.c);else if(p.ir)l.ir(p.ir)}
 const WHY={nobody:'There is no room with that code right now. Check the code, or ask for a new one.',refused:'The host did not let you in.',removed:'The host removed you from the room.',full:'That room is full.',self:'That is your own room, open in another window.',version:'You and the host have different versions of Woodshed. Both need the newest one.',closed:'The host closed the room.'};
 const fail='The connection could not be made. Some networks block direct connections; another network or a phone hotspot usually works.';
 function upGone(r,l,why){if(room!==r||r.up!==l)return;r.up=null;if(r.state==='joining'){r.no(Error(WHY[r.why||why]||fail));return}if(r.why){const w=WHY[r.why];end(r);toast(w+' You keep a copy of the song.',9000);return}

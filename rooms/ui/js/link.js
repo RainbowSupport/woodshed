@@ -1,6 +1,6 @@
 // Finding other people and talking to them directly. A free public meeting point (PeerJS) passes the first few messages; after that the two computers talk to each other.
 export const net={broker:'wss://0.peerjs.com/peerjs',boards:['https://ntfy.sh','https://ntfy.envs.net'],topic:'woodshed-rooms-1',
-  ice:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],V:1};
+  ice:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}],V:1};
 const AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',en=new TextEncoder(),de=new TextDecoder();
 export const rnd=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>AB[x&31]).join('');
 const b64=u=>{let s='';for(const x of new Uint8Array(u))s+=String.fromCharCode(x);return btoa(s)},un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -28,32 +28,46 @@ export class Spot{constructor(id,on){this.id=id;this.on=on;this.tok=rnd(10);this
   close(){this.end=true;clearInterval(this.hb);this.w.onclose=null;this.w.close()}}
 /* ---- one connection ---- */
 const fp=s=>/a=fingerprint:(\S+ \S+)/i.exec(s?.sdp||'')?.[1]?.toUpperCase()||'';const PART=16000,BIN=48*1024;
+/* The second way through, in the installed app: see tunnel.js. */
+const T=()=>window.host?.tunnel||window.testTunnel,opened=new Map(),calls=new Map(),expect=new Map(),tubes=new Map();let tunP=null,tunId='';
+export const tun=()=>!T()?Promise.resolve(null):tunP??=(async()=>{T().on(m=>{const t=tubes.get(m.h);if(m.t==='open'){const l=m.mine?calls.get(m.h):expect.get(m.remote);calls.delete(m.h);if(l)l.tube(m.h,m.remote);else if(m.mine)opened.set(m.h,m.remote);else T().close(m.h)}else if(m.t==='data')t?.line.inc(t.p,m.ch,typeof m.d==='string'?m.d:m.d.buffer.byteLength===m.d.byteLength?m.d.buffer:m.d.slice().buffer);else if(m.t==='sent'){if(m.ch)t?.p.sent(m.n)}else if(m.t==='close'){tubes.delete(m.h);opened.delete(m.h);if(t&&t.line.pipe===t.p)t.line.close('lost')}});const a=await T().start();if(a.error){console.warn('tunnel',a.error);tunP=null;return null}tunId=a.id;return a})();
 /** A direct line to one person. Two channels: small messages, and files that may take a while. on: {msg, file(head,buffer), open, close(why), part(head,got)} */
 export class Line{
-  constructor(spot,dst,cid,on,caller){Object.assign(this,{spot,dst,cid,on,caller,ch:{},ok:false,late:[],files:[],in:'',seen:Date.now()});const pc=this.pc=new RTCPeerConnection({iceServers:net.ice});
-    pc.onicecandidate=e=>e.candidate&&spot.send(dst,'CANDIDATE',{cid,c:e.candidate.toJSON()});pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==='failed')this.close('failed');clearTimeout(this.dt);if(s==='disconnected')this.dt=setTimeout(()=>this.close('lost'),9000)};
-    pc.ondatachannel=e=>this.chan(e.channel);if(caller){this.chan(pc.createDataChannel('talk'));this.chan(pc.createDataChannel('files'));(async()=>{await pc.setLocalDescription(await pc.createOffer());spot.send(dst,'OFFER',{rtc:1,v:net.V,cid,sdp:pc.localDescription.sdp})})().catch(()=>this.close('failed'))}
-    this.t0=setTimeout(()=>this.ok||this.close('slow'),25000);this.beat=setInterval(()=>{if(!this.ok)return;this.say({k:'.'});if(Date.now()-this.seen>25000)this.close('lost')},4000)}
+  constructor(spot,dst,cid,on,caller){Object.assign(this,{spot,dst,cid,on,caller,ok:false,late:[],files:[],in:'',seen:Date.now()});const pc=this.pc=new RTCPeerConnection({iceServers:net.ice});
+    pc.onicecandidate=e=>e.candidate&&spot.send(dst,'CANDIDATE',{cid,c:e.candidate.toJSON()});pc.onconnectionstatechange=()=>{const s=pc.connectionState;if(s==='failed')this.noRtc();clearTimeout(this.dt);if(s==='disconnected'&&this.pipe===this.rtc)this.dt=setTimeout(()=>this.close('lost'),9000)};
+    const P=this.rtc={ch:{},send:(c,d)=>P.ch[c]?.readyState==='open'&&P.ch[c].send(d),left:()=>P.ch[1]?.bufferedAmount||0,end:()=>pc.close(),bind:()=>[fp(pc.localDescription),fp(pc.remoteDescription)]};
+    pc.ondatachannel=e=>this.chan(e.channel);if(caller){this.chan(pc.createDataChannel('talk'));this.chan(pc.createDataChannel('files'));(async()=>{await pc.setLocalDescription(await pc.createOffer());spot.send(dst,'OFFER',{rtc:1,v:net.V,cid,sdp:pc.localDescription.sdp})})().catch(()=>this.noRtc()).then(()=>{
+      // At the same time, the other way through: whichever opens first is used.
+      tun().then(a=>{if(a&&!this.dead&&!this.pipe)spot.send(dst,'CANDIDATE',{cid,ir:{id:a.id}})})})}
+    this.t0=setTimeout(()=>this.ok||this.close('slow'),40000);this.beat=setInterval(()=>{if(!this.ok)return;this.say({k:'.'});if(Date.now()-this.seen>25000)this.close('lost')},4000)}
+  noRtc(){this.rtcDead=true;if(this.pipe===this.rtc||!T()||this.irDead)this.close('failed')}
   async offer(p){await this.pc.setRemoteDescription({type:'offer',sdp:p.sdp});await this.pc.setLocalDescription(await this.pc.createAnswer());this.spot.send(this.dst,'ANSWER',{rtc:1,cid:this.cid,sdp:this.pc.localDescription.sdp});this.flush()}
   async answer(p){this.heard=true;await this.pc.setRemoteDescription({type:'answer',sdp:p.sdp});this.flush()}
   flush(){for(const c of this.late)this.pc.addIceCandidate(c).catch(()=>{});this.late=[]}
   cand(c){this.pc.remoteDescription?this.pc.addIceCandidate(c).catch(()=>{}):this.late.push(c)}
-  chan(c){this.ch[c.label]=c;c.binaryType='arraybuffer';if(c.label==='talk'){c.onopen=()=>{this.nonce=rnd(20);this.raw({k:'hi',v:net.V,pub:me.pub,dh:me.dh,name:me.name,x:this.nonce})};c.onmessage=e=>this.read(e.data);c.onclose=()=>this.close('lost')}else{c.bufferedAmountLowThreshold=BIN*4;c.onbufferedamountlow=()=>this.pump();c.onopen=()=>this.pump();c.onmessage=e=>this.bin(e.data)}}
-  raw(o){const s=JSON.stringify(o),c=this.ch.talk;if(c?.readyState!=='open')return;for(let i=0;i<s.length;i+=PART)c.send((i+PART>=s.length?'!':'+')+s.slice(i,i+PART))}
+  /** The other side's address for the second way. */
+  async ir(x){if(!T()||this.dead||this.pipe||typeof x?.id!=='string')return;if(!this.caller){expect.set(x.id,this);const a=await tun();if(a&&!this.dead)this.spot.send(this.dst,'CANDIDATE',{cid:this.cid,ir:a});return}
+    this.heard=true;const r=await T().dial(x);if(r.error){this.irDead=true;console.warn('tunnel',r.error);if(this.rtcDead&&!this.pipe)this.close('failed');return}if(this.dead||this.pipe)return T().close(r.h);const o=opened.get(r.h);o?this.tube(r.h,o):calls.set(r.h,this)}
+  tube(h,remote){if(this.dead||this.pipe){T().close(h);return}const me=tunId;let q=0;const P=this.irp={h,send:(c,d)=>{if(c)q+=typeof d==='string'?d.length:d.byteLength;T().send(h,c,typeof d==='string'?d:new Uint8Array(d))},left:()=>q,sent:n=>{q-=n;this.pump()},end:()=>setTimeout(()=>T().close(h),150),bind:()=>[me,remote]};tubes.set(h,{line:this,p:P});if(this.caller)this.use(P)}
+  chan(c){const k=c.label==='talk'?0:1,P=this.rtc;P.ch[k]=c;c.binaryType='arraybuffer';if(k)c.bufferedAmountLowThreshold=BIN*4,c.onbufferedamountlow=()=>this.pump();c.onopen=()=>{if(this.caller&&P.ch[0]?.readyState==='open'&&P.ch[1]?.readyState==='open')this.use(P);else this.pump()};c.onmessage=e=>this.inc(P,k,e.data);c.onclose=()=>this.pipe===P&&this.close('lost')}
+  /** The caller picks the way; the other side follows. */
+  use(P){if(this.pipe||this.dead)return;this.pipe=P;this.way=P===this.rtc?'web':'tunnel';if(P!==this.rtc)this.pc.close();this.nonce=rnd(20);this.raw({k:'hi',v:net.V,pub:me.pub,dh:me.dh,name:me.name,x:this.nonce});this.pump()}
+  inc(P,k,d){if(!this.pipe&&!this.caller)this.use(P);if(this.pipe===P)k?this.bin(d):this.read(d)}
+  raw(o){const s=JSON.stringify(o);if(!this.pipe)return;for(let i=0;i<s.length;i+=PART)this.pipe.send(0,(i+PART>=s.length?'!':'+')+s.slice(i,i+PART))}
   say(o){if(this.ok)this.raw(o)}
   async read(d){if(typeof d!=='string'||this.dead)return;this.seen=Date.now();if(this.in.length>4e7)return this.close('bad');this.in+=d.slice(1);if(d[0]==='+')return;let m;try{m=JSON.parse(this.in)}catch{return this.close('bad')}this.in='';
     if(this.ok){if(m.k!=='.')this.on.msg?.(m);return}
     // Both sides prove who they are, and that nobody sits in between: the signature covers both ends of this very connection.
-    if(m.k==='hi'){if(m.v!==net.V){this.vers=m.v;return this.close('version')}this.peer={pub:String(m.pub),dh:String(m.dh),name:cleanName(m.name)||'Player',code:await codeOf(m.pub,m.dh)};this.raw({k:'proof',s:await sign('ws1|'+m.x+'|'+fp(this.pc.localDescription)+'|'+fp(this.pc.remoteDescription))});return}
-    if(m.k==='proof'){for(let i=0;i<50&&!this.peer;i++)await new Promise(r=>setTimeout(r,20));if(!this.peer||!await verify(this.peer.pub,'ws1|'+this.nonce+'|'+fp(this.pc.remoteDescription)+'|'+fp(this.pc.localDescription),m.s))return this.close('bad');this.raw({k:'ready'});this.mine=true;this.go();return}
+    if(m.k==='hi'){if(m.v!==net.V){this.vers=m.v;return this.close('version')}this.peer={pub:String(m.pub),dh:String(m.dh),name:cleanName(m.name)||'Player',code:await codeOf(m.pub,m.dh)};this.raw({k:'proof',s:await sign('ws1|'+m.x+'|'+this.pipe.bind().join('|'))});return}
+    if(m.k==='proof'){for(let i=0;i<50&&!this.peer;i++)await new Promise(r=>setTimeout(r,20));if(!this.peer||!await verify(this.peer.pub,'ws1|'+this.nonce+'|'+this.pipe.bind().reverse().join('|'),m.s))return this.close('bad');this.raw({k:'ready'});this.mine=true;this.go();return}
     if(m.k==='ready'){this.theirs=true;this.go()}}
-  go(){if(this.mine&&this.theirs&&!this.ok){this.ok=true;clearTimeout(this.t0);this.on.open?.(this)}}
+  go(){if(this.mine&&this.theirs&&!this.ok){this.ok=true;clearTimeout(this.t0);this.pump();this.on.open?.(this)}}
   /** Sends a file: head is a small object, data an ArrayBuffer. */
   give(head,data){this.files.push({head:{...head,size:data.byteLength},data,at:-1});this.pump()}
-  pump(){const c=this.ch.files;if(c?.readyState!=='open'||!this.ok&&!this.files.length)return;while(this.files.length&&c.bufferedAmount<BIN*16){const f=this.files[0];if(f.at<0){c.send(JSON.stringify(f.head));f.at=0;if(f.data.byteLength)continue}else{c.send(f.data.slice(f.at,f.at+BIN));f.at+=BIN}if(f.at>=f.data.byteLength)this.files.shift()}}
+  pump(){const c={send:d=>this.pipe.send(1,d)};if(!this.ok||!this.files.length)return;while(this.files.length&&this.pipe.left()<BIN*16){const f=this.files[0];if(f.at<0){c.send(JSON.stringify(f.head));f.at=0;if(f.data.byteLength)continue}else{c.send(f.data.slice(f.at,f.at+BIN));f.at+=BIN}if(f.at>=f.data.byteLength)this.files.shift()}}
   get left(){return this.files.reduce((a,f)=>a+f.data.byteLength-Math.max(0,f.at),0)}
   bin(d){this.seen=Date.now();if(!this.ok&&!this.mine)return;if(typeof d==='string'){try{const m=JSON.parse(d);if(!(m.size>=0&&m.size<8e8))return this.close('bad');this.rx={m,u:[],n:0}}catch{return this.close('bad')}}else if(this.rx){this.rx.u.push(d);this.rx.n+=d.byteLength}const r=this.rx;if(!r)return;if(r.n>r.m.size)return this.close('bad');this.on.part?.(r.m,r.n);if(r.n===r.m.size){this.rx=null;const o=new Uint8Array(r.n);let k=0;for(const x of r.u){o.set(new Uint8Array(x),k);k+=x.byteLength}this.on.file?.(r.m,o.buffer)}}
-  close(why='closed'){if(this.dead)return;this.dead=true;clearTimeout(this.t0);clearTimeout(this.dt);clearInterval(this.beat);setTimeout(()=>this.pc.close(),200);this.on.close?.(why,this)}
+  close(why='closed'){if(this.dead)return;this.dead=true;clearTimeout(this.t0);clearTimeout(this.dt);clearInterval(this.beat);for(const[k,l]of expect)if(l===this)expect.delete(k);setTimeout(()=>{this.pc.close();this.irp?.end()},200);this.on.close?.(why,this)}
 }
 /* ---- recordings on the wire: exact, and about a third smaller ---- */
 const work=`const all=async(s,t)=>new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(t)).arrayBuffer());

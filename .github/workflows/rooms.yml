@@ -8,7 +8,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - run: npm init -y && npm i playwright && npx playwright install chromium
+      - run: npm init -y && npm i playwright @number0/iroh && npx playwright install chromium
         working-directory: rooms
-      - run: node check.mjs ${{ matrix.role }} wscheck-${{ github.run_id }}
+      - env: { WOODSHED_IROH: "@number0/iroh" }
+        run: node check.mjs ${{ matrix.role }} wscheck-${{ github.run_id }}
         working-directory: rooms
