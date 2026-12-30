@@ -1,0 +1,12 @@
+name: Room hunt
+on: { push: { branches: [mac-test], paths: ["hunt/**", .github/workflows/hunt.yml] } }
+permissions: { contents: read }
+jobs:
+  h:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy: { fail-fast: false, matrix: { n: [11,12,13,14,15,16,17,18,19,20,21,22,23,24] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm init -y; npm i playwright-core
+      - run: xvfb-run -a -s "-screen 0 1600x1000x24" bash hunt/run.sh ${{matrix.n}}
