@@ -1,0 +1,11 @@
+name: Ice check
+on: { push: { branches: [mac-test], paths: ["rooms/ice.mjs", .github/workflows/ice.yml] } }
+permissions: { contents: read }
+jobs:
+  ice:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm init -y && npm i playwright && npx playwright install chromium && node ice.mjs
+        working-directory: rooms
