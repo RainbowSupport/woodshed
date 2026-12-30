@@ -31,6 +31,7 @@ export class Tube{constructor(q){Object.assign(this,q);this.q=0;this.on={};this.
 /** A place others can call. what: the text its key follows from. f gets each caller's Tube. */
 export async function openDoor(name,what,f){if(!wire())return{error:'app'};doors.set(name,f);return T().open(name,await secretOf(what))}
 export function shutDoor(name){doors.delete(name);return T()?.shut(name)}
+export const isOnline=async()=>!!T()&&await T().online();
 const secretOf=async w=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',en.encode('woodshed|'+w)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 /** Calls a place. Answers a Tube, or null when nobody is there or no way was found. */
 export async function call(what,ms){if(!wire())return null;const r=await T().dial({secret:await secretOf(what)},ms);if(r.error){call.why=r.error;return null}const q=opened.get(r.h);if(q){opened.delete(r.h);return q}return new Promise(ok=>{const t=setTimeout(()=>{opened.delete(r.h);T().close(r.h);ok(null)},8000);opened.set(r.h,q=>{clearTimeout(t);ok(q)})})}
