@@ -5,11 +5,11 @@ jobs:
   bench:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { m: [4B, 2B] } }
+    strategy: { fail-fast: false, matrix: { m: [4B, 2B], part: [0, 1] } }
     steps:
       - uses: actions/checkout@v4
       - run: |
           lscpu | grep "Model name"
           curl -sL https://github.com/ggml-org/llama.cpp/releases/download/b13810/llama-b13810-bin-ubuntu-x64.tar.gz | tar xz
           curl -sL -o m.gguf https://huggingface.co/unsloth/Qwen3.5-${{matrix.m}}-GGUF/resolve/main/Qwen3.5-${{matrix.m}}-Q4_K_M.gguf
-          node llm/bench.mjs ./llama-b13810/llama-server m.gguf
+          node llm/bench.mjs ./llama-b13810/llama-server m.gguf ${{matrix.part}}
