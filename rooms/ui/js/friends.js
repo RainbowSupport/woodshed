@@ -12,7 +12,7 @@ export const validCode=s=>{const c=String(s).toUpperCase().replace(/[^A-Z0-9]/g,
 /** Signed, and sealed for a friend: the meeting point can see that something was sent, not what. */
 async function tell(to,o){if(!up)return;const f=friend(to),b=JSON.stringify({...o,name:me.name,to,t:Date.now()}),body=f?await seal(f.dh,b):b,msg=JSON.stringify({ws:1,pub:me.pub,dh:me.dh,z:!!f,body,sig:await sign('wsf|'+to+'|'+body)});
   // One line per friend stays open; who does not answer is tried less often.
-  let t=await tubes.get(to);if(!t||t.over){const m=miss.get(to)||{n:0,at:0};if((o.k==='ping'||o.k==='req')&&m.n>2&&Date.now()-m.at<Math.min(240000,m.n*30000))return;const p=call(inbox(to),12000).then(t=>{t?.hear({data(){},gone:()=>{if(tubes.get(to)===p)tubes.delete(to);const f=friend(to);if(f&&isOn(f)){f.seen=Date.now()-75000;emit('people')}}});return t});tubes.set(to,p);t=await p;if(!t){tubes.delete(to);miss.set(to,{n:m.n+1,at:Date.now()});return}miss.delete(to)}
+  let t=await tubes.get(to);if(!t||t.over){const m=miss.get(to)||{n:0,at:0};if((o.k==='ping'||o.k==='req')&&m.n>2&&Date.now()-m.at<Math.min(75000,m.n*20000))return;const p=call(inbox(to),12000).then(t=>{t?.hear({data(){},gone:()=>{if(tubes.get(to)===p)tubes.delete(to);const f=friend(to);if(f&&isOn(f)){f.seen=Date.now()-75000;emit('people')}}});return t});tubes.set(to,p);t=await p;if(!t){tubes.delete(to);miss.set(to,{n:m.n+1,at:Date.now()});return}miss.delete(to)}
   t.send(0,msg)}
 /** What friends may see of the room I host. */
 const myRoom=()=>room?.host&&(room.pub||room.drop!==false)?{code:room.code,title:room.title,n:room.members.length}:room?{in:1}:null;
@@ -37,4 +37,4 @@ export function unfriend(f){tell(f.code,{k:'unf'}).then(()=>{F.list=F.list.filte
 export const invite=f=>tell(f.code,{k:'inv',room:{code:room.code,title:room.title,n:room.members.length}});
 let was='';on('room',()=>{const k=room?.host?room.code+room.drop:'';if(k!==was){was=k;if(up)round()}});
 addEventListener('pagehide',()=>{});
-export function initFriends(){if(F.list.length||F.sent.length||F.asks.length)goOnline()}
+export function initFriends(){if(F.list.length||F.sent.length||F.asks.length||localStorage.getItem('ws-me'))goOnline()}

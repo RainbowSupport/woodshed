@@ -2,11 +2,11 @@
 // recording can still be brought into the song. Nothing leaves memory until the button is pressed.
 import {S,assets,edit,track,carve,sortTrack,rEnd,barLen,bpmAt,newTrack} from './model.js';
 import {E,cfg,saveCfg,inputNode,wasAt,recLatency,openInput,DEV} from './engine.js';
-import {uid,on,emit} from './util.js';
+import {endNode,uid,on,emit} from './util.js';
 import {toast} from './ui.js';
 const KEEP=120,taps=new Map(),keys=[];let from=0;
 export const setKeep=v=>{cfg.keep=v;saveCfg();if(!v){for(const x of taps.values())drop(x);taps.clear();keys.length=0}else tap();emit('kept')};
-const drop=x=>{try{x.src.disconnect(x.n)}catch{}x.n.port.postMessage('stop');x.n.disconnect()};
+const drop=x=>{try{x.src.disconnect(x.n)}catch{}endNode(x.n)};
 /** Follows the inputs as they open and close. */
 let held=0;export const hold=v=>{held+=v;tap()};const live=()=>cfg.keep||held>0;
 function tap(){if(!live())return;for(const[id,x]of taps)if(inputNode(id)!==x.src||x.wide!==(track(id)?.input==='12')){drop(x);if(!inputNode(id)||!track(id))taps.delete(id);else{const L=x.L;taps.delete(id);listen(id,x.wide===(track(id).input==='12')?L:[])}}

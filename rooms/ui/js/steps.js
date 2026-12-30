@@ -2,7 +2,7 @@
 import {S,edit,commit,touch,barLen,beatUnit} from './model.js';
 import {DRUM_NAMES} from './instruments.js';
 import {noteOn,noteOff,heardPos,E} from './engine.js';
-import {h,uid,on,clamp,noteName,SCALES} from './util.js';
+import {drop,h,uid,on,clamp,noteName,SCALES} from './util.js';
 import {select,menu,knob} from './ui.js';
 const KIT=[49,51,46,42,50,45,41,56,39,37,38,36],V={res:.25};
 const LV=[[.95,'Strong'],[.72,'Normal'],[.42,'Soft']];
@@ -10,7 +10,7 @@ export function stepView(root,t,get){const drum=t.inst?.e==='drm',box=h('div.ste
   const rows=()=>{const g=get(),used=[...new Set(g.notes.map(n=>n.p))];if(drum){const L=[...KIT];for(const p of used)if(!L.includes(p)&&DRUM_NAMES[p])L.push(p);return L}const base=used.length?Math.min(...used):48+S.p.key,lo=Math.floor((base-S.p.key)/12)*12+S.p.key,L=[];for(let p=lo;p<=lo+24;p++)if(SCALES[S.p.mode].includes(((p-S.p.key)%12+12)%12)||used.includes(p))L.push(p);for(const p of used)if(!L.includes(p))L.push(p);return L.sort((a,b)=>b-a)};
   const hear=p=>{E.quiet=true;noteOn(p,.8,t.id);E.quiet=false;setTimeout(()=>noteOff(p,t.id),160)};
   const at=(p,i)=>{const g=get(),o=(g.off||0)+i*V.res;return g.notes.filter(n=>n.p===p&&n.s>=o-V.res/2&&n.s<o+V.res/2)};
-  const put=(p,i,v)=>{const g=get();for(const n of at(p,i))g.notes.splice(g.notes.indexOf(n),1);if(v)g.notes.push({id:uid('n'),p,s:(g.off||0)+i*V.res,l:drum?.2:V.res*.95,v})};
+  const put=(p,i,v)=>{const g=get();for(const n of at(p,i))drop(g.notes,n);if(v)g.notes.push({id:uid('n'),p,s:(g.off||0)+i*V.res,l:drum?.2:V.res*.95,v})};
   const setBars=n=>edit('Pattern length',()=>{const g=get(),L=n*barLen(),old=g.len;if(L>old&&old>0){const base=g.notes.filter(x=>x.s>=(g.off||0)-1e-6&&x.s<(g.off||0)+old);for(let k=1;k*old<L-1e-6;k++)for(const x of base){const s=x.s+k*old;if(s<(g.off||0)+L)g.notes.push({...x,id:uid('n'),s})}}const total=Math.max(g.loop||0,g.len);g.len=L;g.loop=total>L?total:0});
   const every=(p,n,o=0)=>edit('Fill row',()=>{const g=get(),N=Math.round(g.len/V.res);for(let i=0;i<N;i++)put(p,i,(i-o)%n===0&&i>=o?i%Math.round(1/V.res)?.6:.85:0)});
   const shift=(p,d)=>edit('Move row',()=>{const g=get(),L=g.len,o=g.off||0;for(const n of g.notes)if((p==null||n.p===p)&&n.s>=o-1e-6&&n.s<o+L){n.s=((n.s-o+d*V.res)%L+L)%L+o;delete n.s0}});

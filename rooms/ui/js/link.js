@@ -38,14 +38,14 @@ export async function call(what,ms){if(!wire())return null;const r=await T().dia
 const PART=16000,BIN=48*1024;
 /** A checked line to one person. on: {msg, file(head,buffer), open, close(why), part(head,got)} */
 export class Line{
-  constructor(tube,on){Object.assign(this,{tube,on,ok:false,files:[],in:'',seen:Date.now()});this.t0=setTimeout(()=>this.ok||this.close('slow'),20000);this.beat=setInterval(()=>{if(!this.ok)return;this.say({k:'.'});if(Date.now()-this.seen>22000)this.close('lost')},4000);
-    this.nonce=rnd(20);tube.hear({data:(c,d)=>c?this.bin(d):this.read(d),gone:()=>this.close('lost'),free:()=>this.pump()});this.raw({k:'hi',v:net.V,pub:me.pub,dh:me.dh,name:me.name,x:this.nonce})}
+  constructor(tube,on,hello={}){Object.assign(this,{tube,on,ok:false,files:[],in:'',seen:Date.now()});this.t0=setTimeout(()=>this.ok||this.close('slow'),20000);this.beat=setInterval(()=>{if(!this.ok)return;this.say({k:'.'});if(Date.now()-this.seen>15000)this.close('lost')},4000);
+    this.nonce=rnd(20);tube.hear({data:(c,d)=>c?this.bin(d):this.read(d),gone:()=>this.close('lost'),free:()=>this.pump()});this.raw({k:'hi',v:net.V,pub:me.pub,dh:me.dh,name:me.name,x:this.nonce,...hello})}
   raw(o){const s=JSON.stringify(o);for(let i=0;i<s.length;i+=PART)this.tube.send(0,(i+PART>=s.length?'!':'+')+s.slice(i,i+PART))}
   say(o){if(this.ok)this.raw(o)}
   async read(d){if(typeof d!=='string'||this.dead)return;this.seen=Date.now();if(this.in.length>4e7)return this.close('bad');this.in+=d.slice(1);if(d[0]==='+')return;let m;try{m=JSON.parse(this.in)}catch{return this.close('bad')}this.in='';
     if(this.ok){if(m.k!=='.')this.on.msg?.(m);return}
     // Both sides prove who they are, and that nobody sits in between: the signature covers both ends of this very connection.
-    if(m.k==='hi'){if(m.v!==net.V){this.vers=m.v;return this.close('version')}this.peer={pub:String(m.pub),dh:String(m.dh),name:cleanName(m.name)||'Player',code:await codeOf(m.pub,m.dh)};this.raw({k:'proof',s:await sign('ws1|'+m.x+'|'+this.tube.me+'|'+this.tube.remote)});return}
+    if(m.k==='hi'){if(m.v!==net.V){this.vers=m.v;return this.close('version')}this.peer={pub:String(m.pub),dh:String(m.dh),name:cleanName(m.name)||'Player',code:await codeOf(m.pub,m.dh),look:m.look};this.raw({k:'proof',s:await sign('ws1|'+m.x+'|'+this.tube.me+'|'+this.tube.remote)});return}
     if(m.k==='proof'){for(let i=0;i<50&&!this.peer;i++)await new Promise(r=>setTimeout(r,20));if(!this.peer||!await verify(this.peer.pub,'ws1|'+this.nonce+'|'+this.tube.remote+'|'+this.tube.me,m.s))return this.close('bad');this.raw({k:'ready'});this.mine=true;this.go();return}
     if(m.k==='ready'){this.theirs=true;this.go()}}
   go(){if(this.mine&&this.theirs&&!this.ok){this.ok=true;clearTimeout(this.t0);this.pump();this.on.open?.(this)}}

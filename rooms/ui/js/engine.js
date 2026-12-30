@@ -11,7 +11,7 @@ import {capturePlugins,plugRefs} from './plugins.js';
 import {drumNotes} from './drummer.js';
 import {patchById} from './patches.js';
 import {openDirect,FEED,clean} from './live.js';
-import {emit,on,db2g,uid,clamp,hash,OS} from './util.js';
+import {endNode,emit,on,db2g,uid,clamp,hash,OS} from './util.js';
 /* Practice mode and a band that follows the player change how fast the song runs without changing the song. */
 const rateOf=p=>p===S.p?E.rate:p.rate||1;
 const b2s=(b,p=S.p)=>b2s0(b,p)/rateOf(p),s2b=(s,p=S.p)=>s2b0(s*rateOf(p),p),bpmAt=(b,p=S.p)=>bpm0(b,p)*rateOf(p);
@@ -72,7 +72,7 @@ class Channel{
   stopClips(t){for(const s of this.srcs){try{s.g.gain.cancelScheduledValues(t);s.g.gain.setTargetAtTime(0,t,.004);s.n.stop(t+.04)}catch{}}this.srcs.clear()}
   /** Seconds of delay this channel's plugins add. Everything scheduled on it starts that much earlier. */
   late(){let s=this.inst?.lat||0;for(const e of this.fx)s+=e.lat||0;return Math.min(s,.5)}
-  dispose(){this.dead=true;clearTimeout(this.nap);clearTimeout(this.again);this.stopClips(this.ctx.currentTime);this.inst?.dispose();for(const e of this.fx)e.stop?.();for(const x of this.rfx.values())x.end();setTimeout(()=>{this.in.disconnect();this.post.disconnect();this.pan.disconnect();this.se.disconnect();this.sv.disconnect();this.pan.port.postMessage({end:1})},80)}
+  dispose(){this.dead=true;clearTimeout(this.nap);clearTimeout(this.again);this.stopClips(this.ctx.currentTime);this.inst?.dispose();for(const e of this.fx)e.stop?.();for(const x of this.rfx.values())x.end();setTimeout(()=>{this.in.disconnect();this.post.disconnect();endNode(this.pan);this.se.disconnect();this.sv.disconnect()},80)}
 }
 
 /** Everything that turns a project into sound inside one AudioContext (live or offline). */
@@ -101,7 +101,7 @@ export class Graph{
   transport(tp){this.tp=tp;for(const c of[this.master,...this.ch.values()]){c.inst?.transport?.({tp});for(const e of c.fx)e.transport?.({tp})}}
   late(){let m=0;for(const c of this.ch.values())m=Math.max(m,c.late());return m}
   /** Flattened, sorted note events of a track. */
-  events(t){const key=JSON.stringify([t.regions,t.arp,t.inst?.e,this.p.trans,this.p.sig,t.regions.some(r=>r.type==='band')?[this.p.chords,this.p.key,this.p.mode]:0]);let c=this.comp.get(t.id);if(c?.key===key)return c.ev;const ev=noteEvents(t,this.p);this.comp.set(t.id,{key,ev});return ev}
+  events(t){const key=JSON.stringify([t.regions,t.arp,t.inst?.e,this.p.trans,this.p.sig,t.regions.some(r=>r.type==='band')?[this.p.chords,this.p.key,this.p.mode,t.regions.some(r=>r.band?.lock)?this.p.tracks.filter(x=>x!==t&&!x.mute&&(x.type==='drummer'||x.inst?.e==='drm')).map(x=>x.regions):0]:0]);let c=this.comp.get(t.id);if(c?.key===key)return c.ev;const ev=noteEvents(t,this.full||this.p);this.comp.set(t.id,{key,ev});return ev}
   invalidate(){for(const c of this.comp.values())c.key=null}
   /** Schedule [b0,b1). timeOf maps beats to context time; chase starts material already under b0; endB truncates. */
   sched(b0,b1,timeOf,{chase,endB=Infinity,only}={}){const p=this.p,now=this.offline?0:this.ctx.currentTime;
@@ -264,7 +264,7 @@ let side=null;function aside(au){const g=E.g,on=cfg.out2.on&&cfg.out2.mon===fals
     // Its limiter looks ahead a little, so it has to be running before a sound moves over, or that sound would break off for a moment.
     if(fresh){side.at=performance.now()+200;setTimeout(updateInputs,220)}if(performance.now()<side.at)return}
   for(const c of g.ch.values()){const to=L.has(c)?side:g;if((c.to||g)===to)continue;const was=c.to||g;c.to=to;for(const[a,k]of[[c.pan,'sum'],[c.se,'echoIn'],[c.sv,'verbIn']]){a.connect(to[k]);a.disconnect(was[k])}}
-  if(!L.size&&side){const x=side;side=null;setTimeout(()=>{x.lim.disconnect();x.lim.port.postMessage({end:1});x.master.dispose()},3000)}}
+  if(!L.size&&side){const x=side;side=null;setTimeout(()=>{endNode(x.lim);x.master.dispose()},3000)}}
 /** True for a track whose live sound the second output leaves out. */
 export const isAside=id=>E.g.ch.get(id)?.to===side&&!!side;
 export const inputAn=id=>inp.get(id)?.a;
@@ -309,11 +309,11 @@ async function finishRec(endPos){const R=rec,A=[...anchors],tEnd=E.ctx.currentTi
     const ex=t.regions.find(r=>r.type==='midi'&&r.start<=s0+1e-6&&rEnd(r)>=e0-1e-6&&!r.loop);const mk=n=>({id:uid('n'),p:n.p,s:n.s,l:n.l,v:n.v});
     const r=ex||{id:uid('r'),type:'midi',name:t.name,start:s0,len:e0-s0,off:0,loop:0,notes:[]};const d=(r.off||0)-r.start;for(const n of ns)r.notes.push({...mk(n),s:Math.max(0,n.s+d)});for(const x of cc)(r[x.cc]??=[]).push({s:x.s+d,v:x.v});r.notes.sort((a,b)=>a.s-b.s);for(const k of new Set(cc.map(x=>x.cc)))r[k].sort((a,b)=>a.s-b.s);if(!ex){t.regions.push(r);if(!R.cyc)carve(t,[r])}sortTrack(t);S.sel=new Set([r.id])}
   const sr=E.ctx.sampleRate;
-  for(const[id,q]of R.audio){q.n.port.postMessage('stop');await Promise.race([q.fin,new Promise(r=>setTimeout(r,500))]);q.n.disconnect();const t=track(id);if(!t||!q.chunks.length)continue;const f0=q.chunks[0].frame,tot=q.chunks.at(-1).frame+q.chunks.at(-1).ch[0].length-f0,C=q.chunks[0].ch.length,all=[...Array(C)].map(()=>new Float32Array(tot));for(const c of q.chunks)c.ch.forEach((x,i)=>all[i]?.set(x,c.frame-f0));
-    const lat=recLatency(t,R.outs?.length?[...R.outs].sort((a,b)=>a-b)[R.outs.length>>1]:undefined),takes=[];(P?[{t:wraps[0].t+b2s(P.a)-b2s(wraps[0].b),b:P.a}]:wraps).forEach((a,i)=>{const te=P?Math.min(tEnd,a.t+b2s(P.b)-b2s(P.a)):wraps[i+1]?.t??tEnd,s=Math.round((a.t+lat)*sr)-f0,e=Math.min(tot,Math.round((te+lat)*sr)-f0),n=e-s;if(n<sr*.12)return;const b=new AudioBuffer({length:n,numberOfChannels:C,sampleRate:sr});all.forEach((x,k)=>b.copyToChannel(x.subarray(Math.max(0,s),e),k,Math.max(0,-s)));
+  for(const[id,q]of R.audio){q.n.port.postMessage('stop');await Promise.race([q.fin,new Promise(r=>setTimeout(r,500))]);endNode(q.n);const t=track(id);if(!t||!q.chunks.length)continue;const f0=q.chunks[0].frame,tot=q.chunks.at(-1).frame+q.chunks.at(-1).ch[0].length-f0,C=q.chunks[0].ch.length,all=[...Array(C)].map(()=>new Float32Array(tot));for(const c of q.chunks)c.ch.forEach((x,i)=>all[i]?.set(x,c.frame-f0));
+    const lat=recLatency(t,R.outs?.length?[...R.outs].sort((a,b)=>a-b)[R.outs.length>>1]:undefined),takes=[];(!wraps.length?[]:P?[{t:wraps[0].t+b2s(P.a)-b2s(wraps[0].b),b:P.a}]:wraps).forEach((a,i)=>{const te=P?Math.min(tEnd,a.t+b2s(P.b)-b2s(P.a)):wraps[i+1]?.t??tEnd,s=Math.round((a.t+lat)*sr)-f0,e=Math.min(tot,Math.round((te+lat)*sr)-f0),n=e-s;if(n<sr*.12)return;const b=new AudioBuffer({length:n,numberOfChannels:C,sampleRate:sr});all.forEach((x,k)=>b.copyToChannel(x.subarray(Math.max(0,s),e),k,Math.max(0,-s)));
       const as={id:uid('a'),name:t.name+' '+(t.regions.length+1),buffer:b};assets.set(as.id,as);takes.push({asset:as.id,len:s2b(b2s(a.b)+n/sr)-a.b,b:a.b})});
     if(!takes.length)continue;const last=takes.length>1&&takes.at(-1).len<takes[0].len*.9?takes.length-2:takes.length-1,k=takes[last];
-    const r={id:uid('r'),type:'audio',name:t.name,start:k.b,len:k.len,off:0,loop:0,asset:k.asset,bpm:bpmAt(k.b),follow:true,gain:0,fi:0,fo:0};if(takes.length>1){r.takes=takes.map(x=>({asset:x.asset,len:x.len}));r.take=last}t.regions.push(r);carve(t,[r]);sortTrack(t);S.sel=new Set([r.id])}
+    const r={id:uid('r'),type:'audio',name:t.name,start:k.b,len:k.len,off:0,loop:0,asset:k.asset,bpm:bpmAt(k.b),follow:true,gain:0,fi:0,fo:0};if(takes.length>1){r.takes=takes.map(x=>({asset:x.asset,len:x.len}));r.take=last}t.regions.push(r);carve(t,[r]);/* a moment of the old take that sticks out at the end */const e=rEnd(r);t.regions=t.regions.filter(x=>x===r||x.start<e-1e-6||x.start>e+1e-6||rEnd(x)-x.start>.25);sortTrack(t);S.sel=new Set([r.id])}
   commit('Record')}
 
 /* ---- previews ---- */
@@ -329,7 +329,8 @@ export async function previewSound(s){stopPreview();await E.ctx.resume();const m
 export async function render({from=0,to,tracks,sr=44100,tail=true,onProgress,p=S.p}){
   await capturePlugins();p=structuredClone(p);delete p.rate;to??=songEnd(p);const T0=b2s(from,p),dur=Math.max(.1,b2s(to,p)-T0)+(tail?Math.min(6,1.5+p.master.verb.size):0);
   const plug=plugRefs(p).length>0,room=plug?.5:0,ctx=new OfflineAudioContext(2,Math.ceil((dur+room)*sr),sr);await ctx.audioWorklet.addModule(new URL('./worklets.js',import.meta.url));const g=new Graph(ctx,true);
-  if(tracks){const keys=new Set(p.tracks.filter(t=>tracks.includes(t.id)).flatMap(t=>t.fx.filter(f=>f.on&&f.side).map(f=>f.side)));for(const t of p.tracks){if(tracks.includes(t.id))t.mute=false;else if(keys.has(t.id)&&!t.mute)t.keyOnly=true;else t.mute=true;t.solo=false}}p=playable(p);
+  if(tracks){g.full=playable(structuredClone(p)); // a player can follow the drums even when only the player is wanted
+    const keys=new Set(p.tracks.filter(t=>tracks.includes(t.id)).flatMap(t=>t.fx.filter(f=>f.on&&f.side).map(f=>f.side)));for(const t of p.tracks){if(tracks.includes(t.id))t.mute=false;else if(keys.has(t.id)&&!t.mute)t.keyOnly=true;else t.out=true;t.solo=false}p.tracks=p.tracks.filter(t=>!t.out)}p=playable(p);
   g.sync(p);await g.ready();await Promise.all(p.tracks.flatMap(t=>t.regions.filter(r=>r.type==='audio').map(r=>clip(r,p)?.ready)));
   const late=g.late(),pre=.01+late,bAt=t=>s2b(t+T0-late,p),time=b=>b2s(b,p)-T0+pre,step=1;let b=from,first=true;g.transport(marks([{t:pre,b:from}],p));
   const chunk=t=>{const nb=Math.min(to,bAt(t+step));if(nb>b){g.sched(b,nb,time,{chase:first,endB:to});first=false;b=nb}onProgress?.(t/dur)};

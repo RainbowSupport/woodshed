@@ -8,7 +8,7 @@ import {toast} from './ui.js';
 import {win,winOpen} from './win.js';
 const L={state:'off',tid:null,len:0,layers:[],free:true,drums:false,over:null,t0:0,b0:0};export const looper=L;
 const src=()=>track(L.tid),k=()=>bpmAt(0)/60,now=()=>E.ctx.currentTime,out=()=>E.ctx.outputLatency||0;
-const lat=()=>src().type==='audio'?recLatency(src()):0;
+const lat=()=>src()?.type==='audio'?recLatency(src()):0;
 const wait=s=>new Promise(r=>setTimeout(r,Math.max(0,s*1000)));
 /** The one button. */
 export async function press(){if(L.busy)return;const t=curTrack(),t0=now();
@@ -18,7 +18,7 @@ export async function press(){if(L.busy)return;const t=curTrack(),t0=now();
   if(L.state==='over'){L.over.to=now()-out();L.state='loop';emit('looper')}}
 const temp=new Set(),region=(g,len)=>g.as?(assets.set(g.as.id,g.as),temp.add(g.as.id),0)||{id:uid('r'),type:'audio',name:'Loop',start:0,len,off:0,loop:0,asset:g.as.id,bpm:bpmAt(0),follow:true,gain:0,fi:0,fo:0}:{id:uid('r'),type:'midi',name:'Loop',start:0,len,off:0,loop:0,...g};
 /** First loop without a click: its length sets the tempo. The part that matters first is its beginning, which is in hand; the last tenth of a second follows for the second time round. */
-async function closeFree(t1){L.busy=true;const T=t1-L.t0;let n=1;while(n*barLen()*60/T<76&&n<64)n*=2;const bpm=Math.round(n*barLen()*60/T*1000)/1000;edit('Looper tempo',p=>{p.tempo=[{b:0,bpm}]});L.len=n*barLen();const la=src().type==='audio'?(E.inLat||0)+(E.ctx.baseLatency||0):null;
+async function closeFree(t1){L.busy=true;const T=t1-L.t0;let n=1;while(n*barLen()*60/T<76&&n<64)n*=2;const bpm=Math.round(n*barLen()*60/T*1000)/1000;edit('Looper tempo',p=>{p.tempo=[{b:0,bpm}]});L.len=n*barLen();const la=src()?.type==='audio'?(E.inLat||0)+(E.ctx.baseLatency||0):null;
   const early=grab(L.tid,L.t0,t1,la,k());if(!early||early.quiet){toast('Nothing was heard. Check the input of the track, then try again.');L.state='off';L.busy=false;emit('looper');return}
   E.still=new Set(S.p.tracks.map(t=>t.id));E.free=true;E.far=0;E.cells=[{tid:L.tid,r:region(early,L.len),from:0}];const at=now()+.06;await play((at+out()-t1)*k(),{free:true,at});L.state='loop';L.busy=false;emit('looper');await wait(.16);const g=grab(L.tid,L.t0,t1,la,k());addLayer(g,L.len)}
 async function startInTime(){L.busy=true;E.still=new Set(S.p.tracks.map(t=>t.id));E.free=true;E.far=0;E.cells=[];const d=S.p.tracks.find(t=>t.type==='drummer');if(L.drums&&d){const q=structuredClone(d.regions[0]||drumRegion(d.who||'mara',0,8*barLen()));q.off=0;E.cells=[{tid:d.id,r:q,from:0}]}await play(0,{free:true,countIn:1});L.state='first';L.t0=now();L.busy=false;emit('looper')}
@@ -26,7 +26,7 @@ async function startInTime(){L.busy=true;E.still=new Set(S.p.tracks.map(t=>t.id)
 const when=b=>{const t=now(),p=position(t);return t+(b-p)/k()};
 async function firstInTime(){const a=when(0),z=when(L.len);L.state='loop';const early=grab(L.tid,a,Math.min(z,now()),lat(),k(),0,z-a);if(early&&!early.quiet){E.cells.push({tid:L.tid,r:region(early,L.len),from:L.len,to:L.len*2});refreshLive()}emit('looper');await wait(z+lat()-now()+.12);const g=grab(L.tid,a,z,lat(),k());if(!g||g.quiet){toast('Nothing was heard. Check the input of the track.');return}addLayer(g,L.len*2)}
 /** The finished layer gets a track of its own. Sound goes through the effects once and is kept that way, so many layers cost next to nothing; until that is ready the source track plays it. */
-async function addLayer(g,from,early=null){const s=src(),n=L.layers.length+1,r=region(g,L.len),t=structuredClone(s);Object.assign(t,{id:uid('t'),name:'Loop '+n,regions:[],cells:[],auto:{},mods:[],arm:false,monitor:false,solo:false,mute:false});delete t.frozen;for(const f of t.fx)f.id=uid('f');const wet=g.as&&(t.fx.some(f=>f.on)||t.eq?.on);const lay={id:t.id,r};L.layers.push(lay);
+async function addLayer(g,from,early=null){const s=src();if(!s)return;const n=L.layers.length+1,r=region(g,L.len),t=structuredClone(s);Object.assign(t,{id:uid('t'),name:'Loop '+n,regions:[],cells:[],auto:{},mods:[],arm:false,monitor:false,solo:false,mute:false});delete t.frozen;for(const f of t.fx)f.id=uid('f');const wet=g.as&&(t.fx.some(f=>f.on)||t.eq?.on);const lay={id:t.id,r};L.layers.push(lay);
   let first=null;if(early){first=early}else{first={tid:L.tid,r,from};E.cells=E.cells.filter(c=>!(c.tid===L.tid&&c.from>=from-1e-6));if(wet||!g.as){for(const c of E.cells)if(c.tid===L.tid&&c.lay===undefined&&c.from<from&&c.to==null)c.to=from;E.cells.push(first)}}
   first.lay=t.id;if(wet){t.fx=[];t.eq={on:false}}t.color=null;edit('Loop layer',p=>{const i=p.tracks.findIndex(x=>x.id===(L.layers.at(-2)?.id||L.tid));t.color=s.color;p.tracks.splice(i+1,0,t)});E.still?.add(t.id);refreshLive();emit('looper');
   if(wet){const p=structuredClone(S.p),q=structuredClone(s);q.id='lp';Object.assign(q,{vol:-12,pan:0,echo:0,verb:0,mute:false,solo:false,auto:{},mods:[],regions:[{...r,start:0,loop:L.len*2}]});p.tracks=[q];p.cycle.on=false;p.master={...p.master,vol:0,pan:0,fx:[],eq:null,auto:{},mods:[]};let b;try{b=await render({from:0,to:L.len*2,p,sr:E.ctx.sampleRate,tail:false})}catch(e){console.error(e)}
@@ -39,10 +39,12 @@ const r2=(r,asset)=>({...r,asset,gain:12});
 /** While adding: at the end of each time round, what was played in it becomes a layer. */
 function watch(){if(L.state==='closing'){const b=position();if(b>=L.len-.36*k())firstInTime();return}if(!L.over||!E.playing)return;const o=L.over,end=(o.pass+1)*L.len,b=position();if(b<end-.4*k())return;const a=o.pass*L.len;L.over=o.to?null:{from:when(end),pass:o.pass+1};pass(a,end,o)}
 async function pass(a,end,o){const A=when(a),Z=when(end),s=Math.max(o.from,A),pad=s-A,early=grab(L.tid,s,Math.min(o.to||now(),now()-.02),lat(),k(),pad,Z-A);let e=null;if(early&&!early.quiet){e={tid:L.tid,r:region(early,L.len),from:end,to:end+L.len};E.cells.push(e);refreshLive()}
-  await wait(Z+lat()-now()+.12);if(L.state==='off')return;const g=grab(L.tid,s,Math.min(o.to||Z,Z),lat(),k(),pad,Z-A);if(!g||g.quiet)return;if(e){const w=g.as&&(src().fx.some(f=>f.on)||src().eq?.on);if(w||!g.as){delete e.to;e.to=undefined}addLayer(g,end,e)}else addLayer(g,end)}
+  await wait(Z+lat()-now()+.12);if(L.state==='off'||!src())return;const g=grab(L.tid,s,Math.min(o.to||Z,Z),lat(),k(),pad,Z-A);if(!g||g.quiet)return;if(e){const w=g.as&&(src().fx.some(f=>f.on)||src().eq?.on);if(w||!g.as){delete e.to;e.to=undefined}addLayer(g,end,e)}else addLayer(g,end)}
 export function undoLayer(){const x=L.layers.pop();if(!x)return;E.cells=E.cells.filter(c=>c.lay!==x.id);edit('Remove loop layer',p=>{p.tracks=p.tracks.filter(t=>t.id!==x.id)});refreshLive();emit('looper');if(!L.layers.length)halt()}
 export function halt(){L.over=null;if(L.state!=='off'){L.state='off';if(E.playing)stop();else clean()}emit('looper')}
 function clean(){Object.assign(E,{free:false,still:null,cells:[],far:0});refreshLive()}
+/** The track being looped was deleted, perhaps by someone else in the room. */
+on('change',()=>{if(L.state!=='off'&&L.tid&&!src()){halt();toast('The looper stopped because its track was deleted.')}});
 on('transport',()=>{if(E.free&&!E.playing&&!L.busy){L.passes=Math.max(2,Math.ceil(E.pos/L.len||0));L.state='off';L.over=null;clean();emit('looper')}});
 /** Plays the layers again after a stop. */
 export function again(){if(!L.layers.length)return;if(E.playing)stop();E.still=new Set(S.p.tracks.map(t=>t.id));E.free=true;E.far=0;E.cells=L.layers.map(x=>({tid:x.id,r:x.r,from:0,lay:x.id}));L.state='loop';play(0,{free:true});emit('looper')}

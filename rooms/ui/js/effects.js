@@ -1,4 +1,4 @@
-import {clamp,db2g,SCALES,rng} from './util.js';
+import {endNode,clamp,db2g,SCALES,rng} from './util.js';
 /* Each effect: name, group, params [key,label,min,max,default,format], build(ctx,p,env) -> {in,out,set(k,v,t)} */
 const set=(ap,v,t,ctx)=>{t==null?ap.setTargetAtTime(v,ctx.currentTime,.012):ap.setTargetAtTime(v,t,.012)};
 const G=(c,v=1)=>new GainNode(c,{gain:v});
@@ -197,4 +197,4 @@ export function buildEQ(c,b){const N=[],B=(type,frequency,gain,Q)=>{const n=new 
   B('highpass',b[0],0,.7);B('lowshelf',100,b[1],.7);B('peaking',b[3],b[2],.9);B('peaking',b[5],b[4],.9);B('peaking',b[7],b[6],.9);B('highshelf',b[9],b[8],.7);B('lowpass',b[10],0,.7);chain(...N);
   return{in:N[0],out:N.at(-1),nodes:N,update(b){const S=(p,v)=>set(p,Math.min(v,c.sampleRate/2-100),null,c);S(N[0].frequency,b[0]);S(N[1].gain,b[1]);for(let i=0;i<3;i++){S(N[2+i].gain,b[2+i*2]);S(N[2+i].frequency,b[3+i*2])}S(N[5].gain,b[8]);S(N[5].frequency,b[9]);S(N[6].frequency,b[10])},
    response(freqs){const m=new Float32Array(freqs.length),p=new Float32Array(freqs.length),o=new Float32Array(freqs.length).fill(0);for(const n of N){n.getFrequencyResponse(freqs,m,p);for(let i=0;i<o.length;i++)o[i]+=20*Math.log10(m[i]+1e-6)}return o}}}
-for(const k in FX)if(k!=='vst'){const f=FX[k].build;FX[k].build=(...a)=>{const up=made,L=made=[];let e;try{e=f(...a)}finally{made=up}if(L.length){const s=e.stop;e.stop=()=>{s?.();for(const n of L)n.port.postMessage({end:1})}}return e}}
+for(const k in FX)if(k!=='vst'){const f=FX[k].build;FX[k].build=(...a)=>{const up=made,L=made=[];let e;try{e=f(...a)}finally{made=up}if(L.length){const s=e.stop;e.stop=()=>{s?.();for(const n of L)endNode(n)}}return e}}

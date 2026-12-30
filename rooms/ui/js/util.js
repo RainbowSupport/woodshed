@@ -37,3 +37,9 @@ const L={};
 export const on=(e,f)=>{(L[e]??=new Set).add(f);return()=>L[e].delete(f)};
 export const emit=(e,...a)=>{for(const f of L[e]||[])f(...a)};
 export function fmtTime(s){s=Math.max(0,s);const m=Math.floor(s/60);return String(m).padStart(2,'0')+':'+(s%60).toFixed(3).padStart(6,'0')}
+
+/** Takes x out of a list. Does nothing if it is no longer there, which happens when someone else in a room removed it first. */
+export const drop=(L,x)=>{const i=L.indexOf(x);if(i>=0)L.splice(i,1)};
+
+/** Ends an audio processor for good. Only cutting its cable is not enough: the browser keeps running it, and an open message port keeps it in memory. */
+export const endNode=n=>{n.port.onmessage=null;n.port.postMessage({end:1});n.disconnect();setTimeout(()=>n.port.close(),1000)};

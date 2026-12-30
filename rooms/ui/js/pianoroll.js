@@ -1,5 +1,5 @@
 import {S,commit,touch,edit,findRegion,rEnd,barLen,beatUnit,quantNotes,snapB,openSound} from './model.js';
-import {h,drag,clamp,uid,on,emit,noteName,isBlack,SCALES} from './util.js';
+import {drop,h,drag,clamp,uid,on,emit,noteName,isBlack,SCALES} from './util.js';
 import {canvas,rr,menu,select,toggle,knob,btn,slider} from './ui.js';
 import {E,noteOn,noteOff,seek,heardPos} from './engine.js';
 import {DRUM_NAMES} from './instruments.js';
@@ -14,7 +14,7 @@ export function pianoRoll(root){
   const cur=()=>findRegion(S.editRegion);const[t0,g0]=cur();if(!g0)return;const drum=t0.inst?.e==='drm';
   const wrap=h('div.pr'),top=h('div.pr-top'),keys=h('div.pr-keys'),body=h('div.pr-body'),sp=h('div'),lane=h('div.pr-lane'),lk=h('div.pr-lk',select([['vel','Velocity'],['bend','Pitch Bend'],['mod','Modulation'],['sus','Sustain Pedal']],()=>PR.lane,v=>{PR.lane=v;all()},{title:'Controller'}));body.append(sp);const bw=h('div.pr-bw',body);
   const grid=h('div.pr-grid',h('div.pr-corner'),top,keys,bw,lk,lane);
-  const N=()=>cur()[1]?.notes||[],G=()=>cur()[1],org=()=>{const g=G();return g.start-(g.off||0)};const sel=()=>N().filter(n=>S.notes.has(n.id));
+  const N=()=>cur()[1]?.notes||[],G=()=>{const g=cur()[1];return g?.notes?g:null},org=()=>{const g=G();return g?g.start-(g.off||0):0};const sel=()=>N().filter(n=>S.notes.has(n.id));
   const setSel=(k,l)=>edit(l,()=>{const s=sel().length?sel():N();s.forEach(k)});
   const side=h('div.edside',h('div.sidettl',g0.name),
     h('label','Snap',select([[1,'1/4'],[.5,'1/8'],[1/3,'1/8 triplet'],[.25,'1/16'],[1/6,'1/16 triplet'],[.125,'1/32'],[0,'Off']],()=>PR.snap,v=>{PR.snap=+v;all()})),
@@ -46,8 +46,8 @@ export function pianoRoll(root){
     if(!k){const base=e.shiftKey?new Set(S.notes):new Set();S.notes=new Set(base);emit('change');drag(e,(dx,dy)=>{marq=[Math.min(q.x,q.x+dx),Math.min(q.y,q.y+dy),Math.abs(dx),Math.abs(dy)];S.notes=new Set(base);for(const n of N()){const a=X(org()+n.s),y=Y(n.p);if(a<marq[0]+marq[2]&&a+n.l*PR.pb>marq[0]&&y<marq[1]+marq[3]&&y+PR.nh>marq[1])S.notes.add(n.id)}all()},(ev,m)=>{marq=null;all()});return}
     const n=k.n;if(!made){if(e.shiftKey){S.notes.has(n.id)?S.notes.delete(n.id):S.notes.add(n.id)}else if(!S.notes.has(n.id))S.notes=new Set([n.id]);hear(n.p);PR.lastV=n.v}all();let O=sel().map(n=>({n,s:n.s,l:n.l,p:n.p})),lead=O.find(o=>o.n===n)||O[0],lp=n.p,cp=false;if(!lead)return;
     drag(e,(dx,dy,ev)=>{if(k.edge){let d=dx/PR.pb;if(PR.snap&&!ev.altKey)d=Math.round((org()+lead.s+lead.l+d)/PR.snap)*PR.snap-org()-lead.s-lead.l;for(const o of O)o.n.l=Math.max(PR.snap?Math.min(PR.snap,o.l,.125):.03,o.l+d);PR.lastLen=n.l}
-      else{if(ev.altKey&&!cp){cp=true;for(const o of O)G().notes.push({...o.n,id:uid('n'),s:o.s,p:o.p})}let d=dx/PR.pb;if(PR.snap&&!(ev.ctrlKey||ev.metaKey))d=Math.round(d/PR.snap)*PR.snap;d=Math.max(d,-Math.min(...O.map(o=>o.s)));let dp=-Math.round(dy/PR.nh);dp=clamp(dp,-Math.min(...O.map(o=>o.p)),127-Math.max(...O.map(o=>o.p)));if(ev.shiftKey)Math.abs(dx)>Math.abs(dy)?dp=0:d=0;for(const o of O){o.n.s=o.s+d;o.n.p=o.p+dp;if(d)delete o.n.s0}if(n.p!==lp){lp=n.p;hear(lp)}}touch()},(ev,m)=>{if(m||made){if(!k.edge)PR.lastLen=drum?PR.lastLen:n.l;commit(made?'Add note':k.edge?'Resize notes':'Move notes')}})};
-  body.ondblclick=e=>{const k=hit(e);if(k){edit('Delete note',()=>{const g=G();g.notes.splice(g.notes.indexOf(k.n),1)})}else if(!PR.pencil){const q=at(e);add(q.b,q.p);commit('Add note')}};
+      else{if(ev.altKey&&!cp){cp=true;if(G())for(const o of O)G().notes.push({...o.n,id:uid('n'),s:o.s,p:o.p})}let d=dx/PR.pb;if(PR.snap&&!(ev.ctrlKey||ev.metaKey))d=Math.round(d/PR.snap)*PR.snap;d=Math.max(d,-Math.min(...O.map(o=>o.s)));let dp=-Math.round(dy/PR.nh);dp=clamp(dp,-Math.min(...O.map(o=>o.p)),127-Math.max(...O.map(o=>o.p)));if(ev.shiftKey)Math.abs(dx)>Math.abs(dy)?dp=0:d=0;for(const o of O){o.n.s=o.s+d;o.n.p=o.p+dp;if(d)delete o.n.s0}if(n.p!==lp){lp=n.p;hear(lp)}}touch()},(ev,m)=>{if(m||made){if(!k.edge)PR.lastLen=drum?PR.lastLen:n.l;commit(made?'Add note':k.edge?'Resize notes':'Move notes')}})};
+  body.ondblclick=e=>{const k=hit(e);if(k){edit('Delete note',()=>{const g=G();if(g)drop(g.notes,k.n)})}else if(!PR.pencil){const q=at(e);add(q.b,q.p);commit('Add note')}};
   body.oncontextmenu=e=>{e.preventDefault();const k=hit(e);if(k&&!S.notes.has(k.n.id)){S.notes=new Set([k.n.id]);all()}menu(e.clientX,e.clientY,[{t:'Copy',k:'Ctrl+C',f:()=>noteCmd('copy')},{t:'Paste at playhead',k:'Ctrl+V',f:()=>noteCmd('paste')},{t:'Delete',k:'Del',f:()=>noteCmd('del')},'-',{t:'Select all',k:'Ctrl+A',f:()=>noteCmd('all')},{t:'Legato',f:()=>edit('Legato',()=>{const L=(sel().length?sel():N()).sort((a,b)=>a.s-b.s);L.forEach((n,i)=>{const nx=L.find(m=>m.s>n.s+.01);if(nx)n.l=nx.s-n.s})})},{t:'Double speed',f:()=>edit('Double speed',()=>{for(const n of N()){n.s/=2;n.l/=2;delete n.s0}})},{t:'Half speed',f:()=>edit('Half speed',()=>{for(const n of N()){n.s*=2;n.l*=2;delete n.s0}})}])};
   top.onpointerdown=e=>{const go=ev=>seek(Math.max(0,snp(B(ev.clientX-top.getBoundingClientRect().left))));go(e);drag(e,(a,b,ev)=>go(ev))};
   keys.onpointerdown=e=>{const f=ev=>Pp(ev.clientY-keys.getBoundingClientRect().top);let p=f(e);S.notes=new Set(N().filter(n=>n.p===p).map(n=>n.id));all();noteOn(p,.8,t0.id);drag(e,(a,b,ev)=>{const q=f(ev);if(q!==p){noteOff(p,t0.id);p=q;noteOn(p,.8,t0.id)}},()=>noteOff(p,t0.id))};

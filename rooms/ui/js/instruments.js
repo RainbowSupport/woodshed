@@ -1,4 +1,4 @@
-import {rng} from './util.js';
+import {endNode,rng} from './util.js';
 import {SYN_DEF,PATCHES} from './patches.js';
 import {PlugInst} from './plugins.js';
 import {OLD_PIANOS} from './library.js';
@@ -58,7 +58,7 @@ export class Player{
   allOff(){this.n.port.postMessage({k:'all'})}
   /** Resolves with the number of sounding voices once the audio thread has received everything sent so far. */
   flush(){return new Promise(r=>{const id=++pid;this.pp.set(id,r);this.n.port.postMessage({ping:id})})}
-  dispose(){if(this.z){use(this.z,-1);this.z=null}live.delete(this.n);this.allOff();setTimeout(()=>{this.n.port.postMessage({end:1});this.n.disconnect();this.out.disconnect()},80)}
+  dispose(){if(this.z){use(this.z,-1);this.z=null}live.delete(this.n);this.allOff();setTimeout(()=>{endNode(this.n);this.out.disconnect()},80)}
 }
 export const makeInst=(ctx,inst,key)=>inst.e==='vst'?new PlugInst(ctx,inst,key):new Player(ctx,inst);
 

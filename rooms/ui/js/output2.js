@@ -17,5 +17,7 @@ export function out2Says(){const o=cfg.out2,l=out2Late();const t=!o.on?'Off':l==
 /** The same setting as a group of controls. */
 export function out2Group(){const o=cfg.out2;look();
   const devs=()=>[['','Choose a device'],...DEV.outs.map(d=>[d.id,d.name]),...(o.id&&!DEV.outs.some(d=>d.id===o.id)?[[o.id,(o.name||'Chosen device')+' (not connected)']]:[])];
-  const says=h('div.hint.o2s'),show=()=>{says.textContent=out2Says()};show();let seen=false;const tm=setInterval(()=>{if(says.isConnected){seen=true;show()}else if(seen)clearInterval(tm)},700);
+  const says=h('div.hint.o2s',out2Says());
   return h('div.grp',{title:'Plays the whole song on another device too. This is one setting for all tracks.'},h('div.gn','Second output'),h('div.gk',h('div.col',toggle('On',()=>o.on,v=>{if(v&&!o.id)emit('toast','Choose a device for the second output first.');else turn(v)},{quiet:true}),toggle('Monitoring',()=>o.mon!==false,v=>setMon(v),{quiet:true}),h('label','Device, all tracks',select(devs,()=>o.id||'',v=>{if(v)o.on=true;pickOut2(v)}))),knob({label:'Volume',min:-40,max:6,def:0,get:()=>o.vol,set:v=>{o.vol=v;saveCfg();setOut2()},fmt:fmtDb,off:()=>!o.on})),says)}
+// One clock for every copy of that line: a clock for each kept every panel that was ever drawn in memory.
+setInterval(()=>{for(const e of document.querySelectorAll('.o2s')){const t=out2Says();if(e.textContent!==t)e.textContent=t}},700);

@@ -12,9 +12,9 @@ export async function freeze(ids){ids=ids.filter(id=>{const t=track(id);return t
       // The quiet end of the reverb is not worth keeping.
       let n=b.length;const D=[b.getChannelData(0),b.getChannelData(1)];while(n>pre+2000&&Math.abs(D[0][n-1])<2e-5&&Math.abs(D[1][n-1])<2e-5)n--;const o=new AudioBuffer({length:n-pre,numberOfChannels:2,sampleRate:b.sampleRate});D.forEach((d,c)=>o.copyToChannel(d.subarray(pre,n),c));
       done.push([id,o,hash(frozenKey(t0,S.p))])}
-    edit(ids.length>1?'Freeze tracks':'Freeze track',()=>{for(const[id,o,key]of done){const t=track(id),as={id:uid('a'),name:t.name+' (frozen)',buffer:o};assets.set(as.id,as);t.frozen={asset:as.id,len:s2b(o.duration),bpm:bpmAt(0),gain:HEAD,key}}});emit('rows')}
+    edit(ids.length>1?'Freeze tracks':'Freeze track',()=>{for(const[id,o,key]of done){const t=track(id);if(!t)continue;const as={id:uid('a'),name:t.name+' (frozen)',buffer:o};assets.set(as.id,as);t.frozen={asset:as.id,len:s2b(o.duration),bpm:bpmAt(0),gain:HEAD,key}}});emit('rows')}
   catch(e){console.error(e);toast('Could not freeze it. '+e.message)}finally{m.close()}}
-export const unfreeze=ids=>{edit('Unfreeze',()=>{for(const id of ids)delete track(id).frozen});emit('rows')};
+export const unfreeze=ids=>{edit('Unfreeze',()=>{for(const id of ids)delete track(id)?.frozen});emit('rows')};
 export const toggleFreeze=()=>{const t=curTrack();if(t)t.frozen?unfreeze([t.id]):freeze([t.id])};
 /* ---- load meter ---- */
 export const load={cpu:null,gaps:0};

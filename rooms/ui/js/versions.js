@@ -1,13 +1,13 @@
 // Earlier versions of the song, kept inside the project file, with a way to hear them and to bring back single tracks.
 import {S,edit,track} from './model.js';
 import {E,refreshLive} from './engine.js';
-import {h,uid,emit,on} from './util.js';
+import {drop,h,uid,emit,on} from './util.js';
 import {icon,toast,prompt,bind} from './ui.js';
 import {win,winOpen} from './win.js';
 const MAX=20;
 const strip=p=>{const q=structuredClone(p);delete q.punch;return q};
 /** Remembers the song as it is now. Without a name it counts as automatic: the oldest of those make room. */
-export function addVersion(name){const j=JSON.stringify(strip(S.p)),last=S.vers.at(-1);if(last&&JSON.stringify(last.p)===j){if(name&&!last.name)last.name=name;emit('vers');return last}const v={id:uid('v'),name:name||'',t:Date.now(),p:JSON.parse(j)};S.vers.push(v);const auto=S.vers.filter(x=>!x.name);if(auto.length>MAX)S.vers.splice(S.vers.indexOf(auto[0]),1);emit('vers');return v}
+export function addVersion(name){const j=JSON.stringify(strip(S.p)),last=S.vers.at(-1);if(last&&JSON.stringify(last.p)===j){if(name&&!last.name)last.name=name;emit('vers');return last}const v={id:uid('v'),name:name||'',t:Date.now(),p:JSON.parse(j)};S.vers.push(v);const auto=S.vers.filter(x=>!x.name);if(auto.length>MAX)drop(S.vers,auto[0]);emit('vers');return v}
 const pick=(o,K)=>JSON.stringify(K.map(k=>o[k]));
 const clean=R=>R.map(({id,...r})=>r);
 /** What is different about a track: 'played', 'sound', 'levels'. */
@@ -27,6 +27,6 @@ export function versionsWin(){let cur=S.vers.at(-1)||null;const L=h('div.vlist')
     const all=hear?.v===v&&hear.which==='all',row=id=>{const a=P.tracks.find(t=>t.id===id),b=v.p.tracks.find(t=>t.id===id),t=a||b,d=a&&b?trackDiff(a,b):null,same=d&&!d.length,on=hear?.v===v&&hear.which!=='all'&&hear.which.has(id);
         return h('div.vr',{class:same?'same':''},icon(t.icon),h('span',h('b',t.name),h('small',!b?'New since then':!a?'Deleted since then':same?'The same':'Different: '+d.join(', '))),same||!b?null:[h('button.pb',{class:on?'on':'',title:'Hear the old track in the current song',onclick:()=>{const w=new Set(hear?.v===v&&hear.which!=='all'?hear.which:[]);w.has(id)?w.delete(id):w.add(id);listen(w.size?v:null,w)}},on?'Hearing old':'Hear old'),h('button.pb',{onclick:()=>{listen(null);bringTrack(v,id)},title:'Replace the track with how it was'},'Use old'),a?h('button.pb',{onclick:()=>bringBoth(v,id),title:'Add the old track next to the current one'},'Add both'):null])};
     const tmp=JSON.stringify([v.p.tempo,v.p.key,v.p.mode,v.p.sig])!==JSON.stringify([P.tempo,P.key,P.mode,P.sig]);
-    D.replaceChildren(...[h('div.vtop',h('button.pb',{class:all?'on':'',onclick:()=>listen(all?null:v,'all')},all?'Hearing the whole version':'Hear the whole version'),h('button.pb',{onclick:()=>openVersion(v)},'Go back to it'),h('button.pb',{onclick:()=>{if(hear?.v===v)listen(null);S.vers.splice(S.vers.indexOf(v),1);S.dirty=true;emit('dirty');draw()}},'Delete')),tmp?h('p.hint','The tempo, key or time signature were different then.'):null,...ids.map(row)].filter(Boolean))};
+    D.replaceChildren(...[h('div.vtop',h('button.pb',{class:all?'on':'',onclick:()=>listen(all?null:v,'all')},all?'Hearing the whole version':'Hear the whole version'),h('button.pb',{onclick:()=>openVersion(v)},'Go back to it'),h('button.pb',{onclick:()=>{if(hear?.v===v)listen(null);drop(S.vers,v);S.dirty=true;emit('dirty');draw()}},'Delete')),tmp?h('p.hint','The tempo, key or time signature were different then.'):null,...ids.map(row)].filter(Boolean))};
   const un=[on('vers',draw),on('change',()=>{clearTimeout(draw.t);draw.t=setTimeout(draw,150)})];
   win('versions','Versions of this song',()=>{draw();return h('div.versw',h('div.vleft',h('button.pb.primary',{onclick:()=>prompt('Name this version','',n=>{cur=addVersion(n||'Version '+(S.vers.length+1));S.dirty=true;emit('dirty');draw()})},'Keep a version now'),L),D)},{class:'wver',onclose:()=>{un.forEach(f=>f());if(hear)listen(null)}})}

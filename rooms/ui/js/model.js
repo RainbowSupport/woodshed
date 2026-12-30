@@ -1,4 +1,4 @@
-import {uid,emit,clamp} from './util.js';
+import {drop,uid,emit,clamp} from './util.js';
 import {patchById} from './patches.js';
 
 /** App state. `S.p` is the project (plain JSON); audio lives in `assets`. */
@@ -56,7 +56,9 @@ export function resetHistory(){last=JSON.stringify(S.p);undoS=[];redoS=[]}
 export function commit(label='Edit'){if(share.doc){if(share.doc.commit(label)){S.dirty=true;emit('dirty')}emit('change');return}const j=JSON.stringify(S.p);if(j===last){emit('change');return}
   undoS.push([label,last]);if(undoS.length>150)undoS.shift();redoS=[];last=j;S.dirty=true;emit('change');emit('dirty')}
 export const touch=()=>emit('change');           // live update during a drag, committed later
-export function edit(label,fn){const r=fn(S.p);commit(label);return r}
+export function edit(label,fn){let r;try{r=fn(S.p)}catch(e){if(!share.doc)throw e;
+    // In a room, what a menu or window was about can be deleted by someone else while it is open.
+    console.info('Edit skipped: '+label,e.message);emit('toast','That could not be done, because someone else just changed it.')}commit(label);return r}
 /** Forgets selections of things that are gone. */
 export function tidySel(){if(!curTrack())S.selTrack=S.p.tracks[0]?.id||null;S.sel=new Set([...S.sel].filter(i=>findRegion(i)[1]));if(S.editRegion&&!findRegion(S.editRegion)[1])S.editRegion=null}
 const swapShared=k=>{const r=share.doc[k]();if(r){tidySel();S.notes.clear();S.dirty=true;emit('change');emit('dirty')}return r};
@@ -70,7 +72,7 @@ export function carve(t,keep){
   for(const k of keep)for(const r of [...t.regions]){
     if(keep.includes(r)||r===k)continue;const a=k.start,b=rEnd(k),s=r.start,e=rEnd(r);
     if(e<=a+1e-6||s>=b-1e-6)continue;
-    if(s>=a-1e-6&&e<=b+1e-6){t.regions.splice(t.regions.indexOf(r),1);S.sel.delete(r.id);continue}
+    if(s>=a-1e-6&&e<=b+1e-6){drop(t.regions,r);S.sel.delete(r.id);continue}
     const parts=[];if(s<a-1e-6)parts.push(cut(r,s,a));if(e>b+1e-6)parts.push(cut(r,b,e));
     t.regions.splice(t.regions.indexOf(r),1,...parts.flat());
   }
