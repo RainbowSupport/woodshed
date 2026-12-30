@@ -19,7 +19,7 @@ export const seal=async(dh,o)=>{const iv=crypto.getRandomValues(new Uint8Array(1
 export const unseal=async(dh,s)=>{const[a,b]=s.split('.');return JSON.parse(de.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(a)},await keyFor(dh),un64(b))))};
 /* ---- lines: see tunnel.js ---- */
 const T=()=>window.host?.tunnel||window.testTunnel,tubes=new Map(),opened=new Map(),doors=new Map();let wired=false;
-const wire=()=>{if(wired||!T())return!!T();wired=true;T().on(m=>{const p=tubes.get(m.h);if(m.t==='open'){const q={h:m.h,me:m.me,remote:m.remote,name:m.name};if(m.mine){const o=opened.get(m.h);if(typeof o==='function'){opened.delete(m.h);o(q)}else opened.set(m.h,q)}else{const f=doors.get(m.name);f?f(new Tube(q)):T().close(m.h)}}
+const wire=()=>{if(wired||!T())return!!T();wired=true;T().on(m=>{const p=tubes.get(m.h);if(m.t==='open'){const q=new Tube({h:m.h,me:m.me,remote:m.remote,name:m.name});if(m.mine){const o=opened.get(m.h);if(typeof o==='function'){opened.delete(m.h);o(q)}else opened.set(m.h,q)}else{const f=doors.get(m.name);f?f(q):q.end()}}
   else if(m.t==='data')p?.data(m.ch,typeof m.d==='string'?m.d:m.d.buffer.byteLength===m.d.byteLength?m.d.buffer:m.d.slice().buffer);else if(m.t==='sent'){if(p){p.q-=m.n;p.on.free?.()}}else if(m.t==='close'){tubes.delete(m.h);const o=opened.get(m.h);opened.delete(m.h);if(typeof o==='function')o(null);p?.gone()}});return true};
 /** Two streams to one computer: 0 for messages, 1 for files. */
 export class Tube{constructor(q){Object.assign(this,q);this.q=0;this.on={};this.early=[];tubes.set(q.h,this)}
@@ -33,7 +33,7 @@ export async function openDoor(name,what,f){if(!wire())return{error:'app'};doors
 export function shutDoor(name){doors.delete(name);return T()?.shut(name)}
 const secretOf=async w=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',en.encode('woodshed|'+w)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 /** Calls a place. Answers a Tube, or null when nobody is there or no way was found. */
-export async function call(what,ms){if(!wire())return null;const r=await T().dial({secret:await secretOf(what)},ms);if(r.error){call.why=r.error;return null}const q=opened.get(r.h);if(q){opened.delete(r.h);return new Tube(q)}return new Promise(ok=>{const t=setTimeout(()=>{opened.delete(r.h);T().close(r.h);ok(null)},8000);opened.set(r.h,q=>{clearTimeout(t);ok(q&&new Tube(q))})})}
+export async function call(what,ms){if(!wire())return null;const r=await T().dial({secret:await secretOf(what)},ms);if(r.error){call.why=r.error;return null}const q=opened.get(r.h);if(q){opened.delete(r.h);return q}return new Promise(ok=>{const t=setTimeout(()=>{opened.delete(r.h);T().close(r.h);ok(null)},8000);opened.set(r.h,q=>{clearTimeout(t);ok(q)})})}
 const PART=16000,BIN=48*1024;
 /** A checked line to one person. on: {msg, file(head,buffer), open, close(why), part(head,got)} */
 export class Line{
