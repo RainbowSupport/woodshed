@@ -1,6 +1,6 @@
 # Woodshed
 
-A home recording studio for Windows, Mac and Linux: tracks, live instruments and amps, drummers, loops, a mixer and VST3 plugin support.
+A home recording studio for Windows, Mac and Linux: tracks, live instruments and amps, drummers, loops, a mixer and VST3 plugin support. Designed to be a good solution for those seeking a GarageBand like experience on non-mac platforms, or if you're looking for some fun new features.
 
 ## Get it
 
