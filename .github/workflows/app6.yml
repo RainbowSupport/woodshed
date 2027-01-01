@@ -5,19 +5,19 @@ jobs:
   win:
     runs-on: windows-2022
     timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { part: [use, new, bg, up] } }
+    strategy: { fail-fast: false, matrix: { part: [use, new, bg, mov, up, up1] } }
     steps:
       - uses: actions/checkout@v4
       - run: npm init -y; npm i playwright-core
       - shell: pwsh
-        run: ./app6/get.ps1 v2.0.0d 60 ${{matrix.part}}
+        run: ./app6/get.ps1 v2.1.0a 60 ${{matrix.part}}
       - if: always()
         shell: bash
-        run: for f in out/{ai2,ai3,qx,offer,after}.png; do [ -f $f ] && { echo "JPG $f"; base64 -w0 $f | head -c 3000000; echo; echo END; }; done; true
+        run: for f in out/{movie,ai2,ai3,qx,offer,after}.png; do [ -f $f ] && { echo "JPG $f"; base64 -w0 $f | head -c 3000000; echo; echo END; }; done; true
   unix:
     runs-on: ${{matrix.os}}
     timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { os: [macos-15, ubuntu-24.04], part: [use, new, bg, ai, up], include: [ { os: macos-15-intel, part: use }, { os: macos-15-intel, part: up } ] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15, ubuntu-24.04], part: [use, new, bg, ai, mov, up, up1], include: [ { os: macos-15-intel, part: use }, { os: macos-15-intel, part: up }, { os: macos-15-intel, part: mov } ] } }
     steps:
       - uses: actions/checkout@v4
       - run: npm init -y; npm i playwright-core
