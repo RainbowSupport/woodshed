@@ -1,0 +1,6 @@
+Zooming stays on the white line: it is in the middle of the view after every zoom.
+Cuts land at the white line, also while the song is playing, and you can cut several times in a row in any order.
+Cut and trimmed recordings that have their own tempo keep playing from the right place.
+When zoomed out, the playhead and the scissors only snap if a grid line is close by, so you can reach any spot.
+Since 2.1: track stacks, a power button for tracks, movies and MP4 export, the Global menu, and chords with a length of their own.
+Keep a copy of any song you may want to open in an older version later.
