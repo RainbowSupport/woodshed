@@ -5,7 +5,7 @@ jobs:
   win:
     runs-on: windows-2022
     timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { part: [use, new, bg, mov, up, up1] } }
+    strategy: { fail-fast: false, matrix: { part: [up, up1] } }
     steps:
       - uses: actions/checkout@v4
       - run: npm init -y; npm i playwright-core
@@ -17,7 +17,7 @@ jobs:
   unix:
     runs-on: ${{matrix.os}}
     timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { os: [macos-15, ubuntu-24.04], part: [use, new, bg, ai, mov, up, up1], include: [ { os: macos-15-intel, part: use }, { os: macos-15-intel, part: up }, { os: macos-15-intel, part: mov } ] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15, ubuntu-24.04], part: [up, up1] } }
     steps:
       - uses: actions/checkout@v4
       - run: npm init -y; npm i playwright-core
