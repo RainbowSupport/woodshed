@@ -1,0 +1,10 @@
+Zooming stays on the white line: it is in the middle of the view after every zoom.
+Cuts land at the white line, also while the song is playing, and you can cut several times in a row in any order.
+Cut and trimmed recordings that have their own tempo keep playing from the right place.
+When zoomed out, the playhead and the scissors only snap if a grid line is close by, so you can reach any spot.
+Loud mixes no longer buzz or crackle: the limiter on the main mix is new. It stays clean and lets go sooner, so loud songs stay loud.
+Far more tracks, effects and instruments play at once. Most effects need about half the power they did, and tracks that are silent or muted rest.
+If a song is too much for your computer, Woodshed gets some tracks ready in the background before you press Play, so it doesn't crackle. You can turn this off in Settings.
+The CPU meter shows how busy the sound engine really is, and turns red when sound breaks off.
+Since 2.1: track stacks, a power button for tracks, movies and MP4 export, the Global menu, and chords with a length of their own.
+Keep a copy of any song you may want to open in an older version later.
