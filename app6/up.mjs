@@ -1,6 +1,6 @@
 // An installed older version (env OLD, 1.2.6 or 2.0.0) takes 2.1 from the update page. node up.mjs <old exe>, WOODSHED_FEED=<page>
 import * as el from './cdpapp.mjs';import {execSync} from 'child_process';import fs from 'fs';import path from 'path';import os from 'os';
-const OLD=process.env.OLD||'1.2.6',NEW='2.1.0',exe=process.argv[2],FEED=process.env.FEED,WIN=process.platform==='win32',MAC=process.platform==='darwin',ok=(t,v,x='')=>{console.log(v?'ok  ':'FAIL',t,x===''?'':JSON.stringify(x));if(!v)process.exitCode=1},W=ms=>new Promise(r=>setTimeout(r,ms));
+const OLD=process.env.OLD||'1.2.6',NEW='2.1.1',exe=process.argv[2],FEED=process.env.FEED,WIN=process.platform==='win32',MAC=process.platform==='darwin',ok=(t,v,x='')=>{console.log(v?'ok  ':'FAIL',t,x===''?'':JSON.stringify(x));if(!v)process.exitCode=1},W=ms=>new Promise(r=>setTimeout(r,ms));
 const DATA=WIN?process.env.APPDATA:MAC?path.join(os.homedir(),'Library/Application Support'):process.env.XDG_CONFIG_HOME||path.join(os.homedir(),'.config'),A=path.join(DATA,'Woodshed'),B=path.join(DATA,'Woodshed 2.0 Beta');fs.mkdirSync(DATA,{recursive:true});
 if(fs.existsSync(A)||fs.existsSync(B)){console.log('there is data here already',A);process.exit(3)}
 const go=async(x={})=>{const a=await el.launch({executablePath:exe,args:WIN||MAC?[]:['--no-sandbox'],env:{...process.env,...x}}),w=await a.firstWindow();await w.waitForFunction(()=>window.ws&&!document.querySelector('#splash'),null,{timeout:60000});return[a,w]};
