@@ -1,5 +1,5 @@
 # Installs the finished 2.0 the way a person does, then checks it. run.sh <part>, on a Mac or Linux
-P=$1; mkdir -p out; export SHOT=$PWD/out WAV=$PWD/app6/piano.wav SECS=60; B=https://raw.githubusercontent.com/RainbowSupport/woodshed/build-files/v2.1.1c; case $P in up) export OLD=2.1.0; T=v2.1;; up1) export OLD=2.0.0; T=v2.0;; esac; R=https://github.com/RainbowSupport/woodshed/releases/download/${T:-none}; bad=0; export FEED=$B/updates
+P=$1; mkdir -p out; export SHOT=$PWD/out WAV=$PWD/app6/piano.wav SECS=60; B=https://raw.githubusercontent.com/RainbowSupport/woodshed/build-files/v2.1.1d; case $P in up) export OLD=2.1.0; T=v2.1;; up1) export OLD=2.0.0; T=v2.0;; esac; R=https://github.com/RainbowSupport/woodshed/releases/download/${T:-none}; bad=0; export FEED=$B/updates
 get(){ for i in 0 1 2 3 4 5 6 7 8; do curl -sfL --retry 3 $B/$1/p0$i || exit 9; done > $2; echo "$(curl -sfL $B/$1/sha256)  $2" | shasum -a 256 -c || exit 9; }
 if [ "$(uname)" = Darwin ]; then A=/Applications/Woodshed.app; X=$A/Contents/MacOS/Woodshed; K=$([ $(uname -m) = arm64 ] && echo apple:Apple-Silicon || echo intel:Intel)
   if [ ${P%1} = up ]; then curl -sfL --retry 3 -o w.zip $R/Woodshed-Mac-${K#*:}.zip; else get mac-${K%%:*} w.zip; fi; ditto -xk w.zip /Applications; rm w.zip; codesign --verify --deep --strict $A && echo "ok   signature"
